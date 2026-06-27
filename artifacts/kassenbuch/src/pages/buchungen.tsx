@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -37,6 +37,97 @@ import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 
 const BASE_URL = import.meta.env.BASE_URL ?? "/";
+
+function PdfDropZone({
+  value,
+  isUploading,
+  onUpload,
+  onRemove,
+}: {
+  value: string | null;
+  isUploading: boolean;
+  onUpload: (file: File) => Promise<void>;
+  onRemove: () => void;
+}) {
+  const [isDragOver, setIsDragOver] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const handleFile = useCallback(async (file: File) => {
+    if (file.type !== "application/pdf") return;
+    await onUpload(file);
+  }, [onUpload]);
+
+  const onDragOver = (e: React.DragEvent) => { e.preventDefault(); setIsDragOver(true); };
+  const onDragLeave = () => setIsDragOver(false);
+  const onDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragOver(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) await handleFile(file);
+  };
+
+  if (value) {
+    return (
+      <div className="mt-3 pt-3 border-t border-border flex items-center gap-3">
+        <span className="text-xs text-muted-foreground whitespace-nowrap">PDF-Anhang</span>
+        <div className="flex items-center gap-2 flex-1">
+          <a
+            href={`${BASE_URL}api/storage${value}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-1.5 text-xs text-primary hover:underline"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            PDF öffnen
+            <ExternalLink className="h-3 w-3" />
+          </a>
+          <Button
+            type="button" variant="ghost" size="icon"
+            className="h-6 w-6 text-muted-foreground hover:text-destructive"
+            onClick={onRemove}
+          >
+            <X className="h-3 w-3" />
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-3 pt-3 border-t border-border">
+      <div
+        onDragOver={onDragOver}
+        onDragEnter={onDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
+        onClick={() => !isUploading && inputRef.current?.click()}
+        className={cn(
+          "flex flex-col items-center justify-center gap-1.5 rounded-md border border-dashed px-4 py-3 cursor-pointer transition-colors",
+          isDragOver
+            ? "border-primary bg-primary/5 text-primary"
+            : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground",
+          isUploading && "pointer-events-none opacity-60"
+        )}
+      >
+        <Paperclip className="h-4 w-4" />
+        <span className="text-xs">
+          {isUploading ? "Wird hochgeladen…" : isDragOver ? "Loslassen zum Hochladen" : "PDF hier ablegen oder klicken"}
+        </span>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="application/pdf"
+          className="hidden"
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            if (file) await handleFile(file);
+            e.target.value = "";
+          }}
+        />
+      </div>
+    </div>
+  );
+}
 
 const buchungSchema = z.object({
   datum: z.string(),
@@ -529,61 +620,18 @@ export default function Buchungen() {
                 </div>
 
                 {/* PDF row */}
-                <div className="mt-3 pt-3 border-t border-border">
-                  <FormField
-                    control={form.control}
-                    name="pdfPfad"
-                    render={({ field }) => (
-                      <FormItem>
-                        <div className="flex items-center gap-3">
-                          <FormLabel className="text-xs text-muted-foreground whitespace-nowrap">PDF-Anhang</FormLabel>
-                          {field.value ? (
-                            <div className="flex items-center gap-2 flex-1">
-                              <a
-                                href={`${BASE_URL}api/storage${field.value}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="flex items-center gap-1.5 text-xs text-primary hover:underline"
-                              >
-                                <FileText className="h-3.5 w-3.5" />
-                                PDF öffnen
-                                <ExternalLink className="h-3 w-3" />
-                              </a>
-                              <Button
-                                type="button" variant="ghost" size="icon"
-                                className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                                onClick={() => field.onChange(null)}
-                              >
-                                <X className="h-3 w-3" />
-                              </Button>
-                            </div>
-                          ) : (
-                            <label className="flex items-center gap-1.5 cursor-pointer text-xs text-muted-foreground hover:text-foreground transition-colors">
-                              <Paperclip className="h-3.5 w-3.5" />
-                              {isPdfUploading ? "Wird hochgeladen..." : "PDF hochladen"}
-                              <input
-                                type="file"
-                                accept="application/pdf"
-                                className="hidden"
-                                disabled={isPdfUploading}
-                                onChange={async (e) => {
-                                  const file = e.target.files?.[0];
-                                  if (!file) return;
-                                  const result = await uploadFile(file);
-                                  if (result) {
-                                    field.onChange(result.objectPath);
-                                    toast({ title: "PDF hochgeladen", description: file.name });
-                                  }
-                                  e.target.value = "";
-                                }}
-                              />
-                            </label>
-                          )}
-                        </div>
-                      </FormItem>
-                    )}
-                  />
-                </div>
+                <PdfDropZone
+                  value={form.watch("pdfPfad") ?? null}
+                  isUploading={isPdfUploading}
+                  onUpload={async (file) => {
+                    const result = await uploadFile(file);
+                    if (result) {
+                      form.setValue("pdfPfad", result.objectPath);
+                      toast({ title: "PDF hochgeladen", description: file.name });
+                    }
+                  }}
+                  onRemove={() => form.setValue("pdfPfad", null)}
+                />
               </form>
             </Form>
           </CardContent>
