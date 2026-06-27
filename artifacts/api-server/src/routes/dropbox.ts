@@ -79,7 +79,7 @@ router.post("/preview", async (req, res) => {
 // Import endpoint — writes Buchung to DB
 router.post("/import", async (req, res) => {
   const body = req.body as Record<string, unknown>;
-  const { datum, beschreibung, betrag, typ, kategorieId, buchungskontoId, notiz } = body;
+  const { datum, beschreibung, betrag, typ, kategorieId, buchungskontoId, notiz, importBatch } = body;
 
   if (typeof datum !== "string" || !datum) {
     res.status(400).json({ error: "datum erforderlich" });
@@ -109,6 +109,7 @@ router.post("/import", async (req, res) => {
         kategorieId: typeof kategorieId === "number" ? kategorieId : null,
         buchungskontoId: typeof buchungskontoId === "number" ? buchungskontoId : null,
         notiz: typeof notiz === "string" && notiz ? notiz : null,
+        importBatch: typeof importBatch === "string" && importBatch ? importBatch : null,
       })
       .returning();
 

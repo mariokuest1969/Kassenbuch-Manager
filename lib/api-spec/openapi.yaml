@@ -205,6 +205,28 @@ paths:
         "204":
           description: Buchung gelöscht
 
+  /buchungen/batch/{importBatch}:
+    delete:
+      operationId: deleteBuchungBatch
+      tags: [buchungen]
+      summary: Alle Buchungen eines Import-Batches löschen
+      parameters:
+        - name: importBatch
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Batch gelöscht
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted:
+                    type: integer
+
   /kategorien:
     get:
       operationId: listKategorien
@@ -443,6 +465,8 @@ components:
           type: ["string", "null"]
         pdfPfad:
           type: ["string", "null"]
+        importBatch:
+          type: ["string", "null"]
         erstelltAm:
           type: string
           format: date-time
@@ -470,6 +494,8 @@ components:
         notiz:
           type: ["string", "null"]
         pdfPfad:
+          type: ["string", "null"]
+        importBatch:
           type: ["string", "null"]
 
     BuchungUpdate:

@@ -14,6 +14,7 @@ export const buchungenTable = pgTable("buchungen", {
   buchungskontoId: integer("buchungskonto_id").references(() => buchungskontenTable.id, { onDelete: "set null" }),
   notiz: text("notiz"),
   pdfPfad: text("pdf_pfad"),
+  importBatch: text("import_batch"),
   erstelltAm: timestamp("erstellt_am").defaultNow().notNull(),
 });
 

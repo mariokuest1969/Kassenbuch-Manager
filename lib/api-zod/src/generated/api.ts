@@ -82,6 +82,7 @@ export const ListBuchungenResponseItem = zod.object({
   "buchungskontoBezeichnung": zod.string().nullish(),
   "notiz": zod.string().nullish(),
   "pdfPfad": zod.string().nullish(),
+  "importBatch": zod.string().nullish(),
   "erstelltAm": zod.coerce.date()
 })
 export const ListBuchungenResponse = zod.array(ListBuchungenResponseItem)
@@ -103,7 +104,8 @@ export const CreateBuchungBody = zod.object({
   "kategorieId": zod.number().nullish(),
   "buchungskontoId": zod.number().nullish(),
   "notiz": zod.string().nullish(),
-  "pdfPfad": zod.string().nullish()
+  "pdfPfad": zod.string().nullish(),
+  "importBatch": zod.string().nullish()
 })
 
 export const CreateBuchungResponse = zod.object({
@@ -120,6 +122,7 @@ export const CreateBuchungResponse = zod.object({
   "buchungskontoBezeichnung": zod.string().nullish(),
   "notiz": zod.string().nullish(),
   "pdfPfad": zod.string().nullish(),
+  "importBatch": zod.string().nullish(),
   "erstelltAm": zod.coerce.date()
 })
 
@@ -145,6 +148,7 @@ export const GetBuchungResponse = zod.object({
   "buchungskontoBezeichnung": zod.string().nullish(),
   "notiz": zod.string().nullish(),
   "pdfPfad": zod.string().nullish(),
+  "importBatch": zod.string().nullish(),
   "erstelltAm": zod.coerce.date()
 })
 
@@ -186,6 +190,7 @@ export const UpdateBuchungResponse = zod.object({
   "buchungskontoBezeichnung": zod.string().nullish(),
   "notiz": zod.string().nullish(),
   "pdfPfad": zod.string().nullish(),
+  "importBatch": zod.string().nullish(),
   "erstelltAm": zod.coerce.date()
 })
 
@@ -198,6 +203,18 @@ export const DeleteBuchungParams = zod.object({
 })
 
 export const DeleteBuchungResponse = zod.void()
+
+
+/**
+ * @summary Alle Buchungen eines Import-Batches löschen
+ */
+export const DeleteBuchungBatchParams = zod.object({
+  "importBatch": zod.coerce.string()
+})
+
+export const DeleteBuchungBatchResponse = zod.object({
+  "deleted": zod.number().optional()
+})
 
 
 /**
@@ -378,6 +395,7 @@ export const GetLetzteBuchungenResponseItem = zod.object({
   "buchungskontoBezeichnung": zod.string().nullish(),
   "notiz": zod.string().nullish(),
   "pdfPfad": zod.string().nullish(),
+  "importBatch": zod.string().nullish(),
   "erstelltAm": zod.coerce.date()
 })
 export const GetLetzteBuchungenResponse = zod.array(GetLetzteBuchungenResponseItem)

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { buchungenTable, kategorienTable, buchungskontenTable } from "@workspace/db";
-import { eq, desc, and, gte, lte, ilike } from "drizzle-orm";
+import { eq, desc, and, gte, lte, ilike, inArray } from "drizzle-orm";
 import {
   ListBuchungenQueryParams,
   CreateBuchungBody,
@@ -28,6 +28,7 @@ const selectedFields = {
   buchungskontoBezeichnung: buchungskontenTable.bezeichnung,
   notiz: buchungenTable.notiz,
   pdfPfad: buchungenTable.pdfPfad,
+  importBatch: buchungenTable.importBatch,
   erstelltAm: buchungenTable.erstelltAm,
 };
 
@@ -47,6 +48,30 @@ const withKategorie = async (buchungId: number) => {
   const rows = await withJoins().where(eq(buchungenTable.id, buchungId));
   return rows[0] ?? null;
 };
+
+router.delete("/batch/:importBatch", async (req, res) => {
+  const importBatch = req.params.importBatch;
+  const deleted = await db
+    .delete(buchungenTable)
+    .where(eq(buchungenTable.importBatch, importBatch))
+    .returning({ id: buchungenTable.id });
+  res.json({ deleted: deleted.length });
+});
+
+router.delete("/bulk", async (req, res) => {
+  const ids: unknown = req.body?.ids;
+  if (!Array.isArray(ids) || ids.length === 0) {
+    res.status(400).json({ error: "ids erforderlich" });
+    return;
+  }
+  const numIds = ids.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  if (numIds.length === 0) {
+    res.status(400).json({ error: "Keine gültigen IDs" });
+    return;
+  }
+  await db.delete(buchungenTable).where(inArray(buchungenTable.id, numIds));
+  res.json({ deleted: numIds.length });
+});
 
 router.get("/letzte", async (req, res) => {
   const query = GetLetzteBuchungenQueryParams.parse(req.query);
@@ -86,6 +111,7 @@ router.post("/", async (req, res) => {
       buchungskontoId: body.buchungskontoId ?? null,
       notiz: body.notiz ?? null,
       pdfPfad: body.pdfPfad ?? null,
+      importBatch: body.importBatch ?? null,
     })
     .returning({ id: buchungenTable.id });
 

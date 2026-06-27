@@ -27,6 +27,7 @@ import type {
   BuchungskontoInput,
   Buchungstext,
   BuchungstextInput,
+  DeleteBuchungBatch200,
   ErrorEnvelope,
   GetLetzteBuchungenParams,
   GetStatistikParams,
@@ -662,6 +663,76 @@ export const useDeleteBuchung = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getDeleteBuchungMutationOptions(options));
+    }
+
+export const getDeleteBuchungBatchUrl = (importBatch: string,) => {
+
+
+
+
+  return `/api/buchungen/batch/${importBatch}`
+}
+
+/**
+ * @summary Alle Buchungen eines Import-Batches löschen
+ */
+export const deleteBuchungBatch = async (importBatch: string, options?: RequestInit): Promise<DeleteBuchungBatch200> => {
+
+  return customFetch<DeleteBuchungBatch200>(getDeleteBuchungBatchUrl(importBatch),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteBuchungBatchMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteBuchungBatch>>, TError,{importBatch: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteBuchungBatch>>, TError,{importBatch: string}, TContext> => {
+
+const mutationKey = ['deleteBuchungBatch'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteBuchungBatch>>, {importBatch: string}> = (props) => {
+          const {importBatch} = props ?? {};
+
+          return  deleteBuchungBatch(importBatch,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteBuchungBatchMutationResult = NonNullable<Awaited<ReturnType<typeof deleteBuchungBatch>>>
+
+    export type DeleteBuchungBatchMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Alle Buchungen eines Import-Batches löschen
+ */
+export const useDeleteBuchungBatch = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteBuchungBatch>>, TError,{importBatch: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteBuchungBatch>>,
+        TError,
+        {importBatch: string},
+        TContext
+      > => {
+      return useMutation(getDeleteBuchungBatchMutationOptions(options));
     }
 
 export const getListKategorienUrl = () => {

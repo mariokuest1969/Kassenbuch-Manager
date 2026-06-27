@@ -39,6 +39,8 @@ export interface Buchung {
   notiz?: string | null;
   /** @nullable */
   pdfPfad?: string | null;
+  /** @nullable */
+  importBatch?: string | null;
   erstelltAm: string;
 }
 
@@ -65,6 +67,8 @@ export interface BuchungInput {
   notiz?: string | null;
   /** @nullable */
   pdfPfad?: string | null;
+  /** @nullable */
+  importBatch?: string | null;
 }
 
 export type BuchungUpdateTyp = typeof BuchungUpdateTyp[keyof typeof BuchungUpdateTyp];
@@ -224,6 +228,10 @@ export const ListBuchungenTyp = {
   einnahme: 'einnahme',
   ausgabe: 'ausgabe',
 } as const;
+
+export type DeleteBuchungBatch200 = {
+  deleted?: number;
+};
 
 export type GetStatistikParams = {
 /**

@@ -25,12 +25,13 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import {
   Receipt, Search, Filter, Plus, Pencil, Trash2,
   ArrowUpRight, ArrowDownRight, MessageSquare,
   Download, Printer, FileText, X, Check, Bookmark,
-  Paperclip, ExternalLink,
+  Paperclip, ExternalLink, CheckSquare, Square,
 } from "lucide-react";
 import { exportCsv, exportPdf, printBuchungen } from "@/lib/export";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
@@ -157,6 +158,11 @@ export default function Buchungen() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [deletingId, setDeleteId] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Multi-select
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
 
   // Category quick-create popover
   const [katPopoverOpen, setKatPopoverOpen] = useState(false);
@@ -379,6 +385,48 @@ export default function Buchungen() {
     }
   };
 
+  const handleBulkDelete = async () => {
+    if (selectedIds.size === 0) return;
+    setIsBulkDeleting(true);
+    try {
+      const res = await fetch(`${BASE_URL}api/buchungen/bulk`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: Array.from(selectedIds) }),
+      });
+      if (!res.ok) throw new Error("Fehler beim Löschen");
+      const { deleted } = await res.json();
+      toast({ title: `${deleted} Buchung(en) gelöscht` });
+      setSelectedIds(new Set());
+      setSelectMode(false);
+      // @ts-ignore
+      queryClient.invalidateQueries({ queryKey: getListBuchungenQueryKey() });
+      queryClient.invalidateQueries({ queryKey: ["/api/saldo"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/statistik"] });
+    } catch {
+      toast({ title: "Fehler beim Löschen", variant: "destructive" });
+    } finally {
+      setIsBulkDeleting(false);
+    }
+  };
+
+  const toggleSelect = (id: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    const all = buchungen ?? [];
+    if (selectedIds.size === all.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(all.map((b) => b.id)));
+    }
+  };
+
   return (
     <div className="space-y-4 pb-20 md:pb-0">
       {/* Header */}
@@ -396,6 +444,13 @@ export default function Buchungen() {
           </Button>
           <Button variant="outline" size="sm" onClick={() => exportPdf(getExportRows())}>
             <FileText className="mr-2 h-4 w-4" />PDF
+          </Button>
+          <Button
+            variant={selectMode ? "secondary" : "outline"}
+            size="sm"
+            onClick={() => { setSelectMode((v) => !v); setSelectedIds(new Set()); }}
+          >
+            {selectMode ? <><X className="mr-2 h-4 w-4" />Auswahl beenden</> : <><CheckSquare className="mr-2 h-4 w-4" />Mehrfachauswahl</>}
           </Button>
           <Button size="sm" onClick={isFormOpen && !editingId ? handleCancel : handleOpenAdd} className="shrink-0">
             {isFormOpen && !editingId ? (
@@ -640,6 +695,28 @@ export default function Buchungen() {
 
       {/* ── List card ── */}
       <Card className="shadow-sm border-border">
+        {/* Bulk-delete bar */}
+        {selectMode && (
+          <div className="px-4 py-2.5 border-b border-border bg-destructive/5 flex items-center gap-3">
+            <Checkbox
+              checked={!!buchungen && buchungen.length > 0 && selectedIds.size === buchungen.length}
+              onCheckedChange={toggleSelectAll}
+              id="select-all"
+            />
+            <label htmlFor="select-all" className="text-sm text-muted-foreground cursor-pointer select-none">
+              {selectedIds.size === 0 ? "Alle auswählen" : `${selectedIds.size} ausgewählt`}
+            </label>
+            <div className="flex-1" />
+            <Button
+              variant="destructive" size="sm" className="h-8"
+              disabled={selectedIds.size === 0 || isBulkDeleting}
+              onClick={handleBulkDelete}
+            >
+              {isBulkDeleting ? <><Square className="mr-1.5 h-3.5 w-3.5 animate-spin" />Löschen…</> : <><Trash2 className="mr-1.5 h-3.5 w-3.5" />{selectedIds.size > 0 ? `${selectedIds.size} löschen` : "Löschen"}</>}
+            </Button>
+          </div>
+        )}
+
         {/* Filters */}
         <div className="p-4 border-b border-border bg-muted/20 flex flex-col md:flex-row gap-4 items-center">
           <div className="relative w-full md:max-w-xs">
@@ -706,9 +783,19 @@ export default function Buchungen() {
                     key={buchung.id}
                     className={cn(
                       "px-4 py-2 flex items-center gap-3 hover:bg-muted/30 transition-colors group",
-                      isEditing && "bg-primary/5"
+                      isEditing && "bg-primary/5",
+                      selectMode && selectedIds.has(buchung.id) && "bg-destructive/5"
                     )}
+                    onClick={selectMode ? () => toggleSelect(buchung.id) : undefined}
                   >
+                    {selectMode && (
+                      <Checkbox
+                        checked={selectedIds.has(buchung.id)}
+                        onCheckedChange={() => toggleSelect(buchung.id)}
+                        onClick={(e) => e.stopPropagation()}
+                        className="shrink-0"
+                      />
+                    )}
                     <div className={cn(
                       "flex h-6 w-6 items-center justify-center rounded-full shrink-0",
                       isEinnahme ? "bg-[#16a34a]/10 text-[#16a34a]" : "bg-[#dc2626]/10 text-[#dc2626]"
@@ -754,22 +841,24 @@ export default function Buchungen() {
                     )}>
                       {isEinnahme ? "+" : "-"}{formatCurrency(buchung.betrag)}
                     </span>
-                    <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                      <Button
-                        variant="ghost" size="icon"
-                        className={cn("h-7 w-7 text-muted-foreground", isEditing && "text-primary")}
-                        onClick={() => isEditing ? handleCancel() : handleOpenEdit(buchung)}
-                      >
-                        {isEditing ? <X className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
-                      </Button>
-                      <Button
-                        variant="ghost" size="icon"
-                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                        onClick={() => setDeleteId(buchung.id)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
+                    {!selectMode && (
+                      <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                        <Button
+                          variant="ghost" size="icon"
+                          className={cn("h-7 w-7 text-muted-foreground", isEditing && "text-primary")}
+                          onClick={() => isEditing ? handleCancel() : handleOpenEdit(buchung)}
+                        >
+                          {isEditing ? <X className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
+                        </Button>
+                        <Button
+                          variant="ghost" size="icon"
+                          className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                          onClick={() => setDeleteId(buchung.id)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 );
               })}

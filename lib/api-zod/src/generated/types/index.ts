@@ -16,6 +16,7 @@ export * from './buchungstextInput';
 export * from './buchungTyp';
 export * from './buchungUpdate';
 export * from './buchungUpdateTyp';
+export * from './deleteBuchungBatch200';
 export * from './errorEnvelope';
 export * from './getLetzteBuchungenParams';
 export * from './getStatistikParams';

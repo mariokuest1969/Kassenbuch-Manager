@@ -11,7 +11,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { CloudDownload, FolderOpen, FileText, Check, AlertCircle, RefreshCw } from "lucide-react";
+import { CloudDownload, FolderOpen, FileText, Check, AlertCircle, RefreshCw, Undo2, Trash2 } from "lucide-react";
 import { cn, formatCurrency } from "@/lib/utils";
 
 const BASE = import.meta.env.BASE_URL ?? "/";
@@ -81,6 +81,8 @@ export default function DropboxImport() {
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [importing, setImporting] = useState(false);
   const [imported, setImported] = useState(false);
+  const [lastImportBatch, setLastImportBatch] = useState<string | null>(null);
+  const [undoing, setUndoing] = useState(false);
 
   const { data: kategorien } = useListKategorien({ query: { queryKey: getListKategorienQueryKey() } });
   const { data: buchungskonten } = useListBuchungskonten({ query: { queryKey: getListBuchungskontenQueryKey() } });
@@ -150,14 +152,32 @@ export default function DropboxImport() {
   const onSubmit = async (data: ImportFormValues) => {
     if (!selectedFile) return;
     setImporting(true);
+    const batch = crypto.randomUUID();
     try {
-      await apiPost("/import", { ...data, path: selectedFile });
+      await apiPost("/import", { ...data, path: selectedFile, importBatch: batch });
       setImported(true);
+      setLastImportBatch(batch);
       toast({ title: "Import erfolgreich", description: `„${data.beschreibung}" wurde als Buchung gespeichert.` });
     } catch (err: any) {
       toast({ title: "Import fehlgeschlagen", description: err.message, variant: "destructive" });
     } finally {
       setImporting(false);
+    }
+  };
+
+  const handleUndo = async () => {
+    if (!lastImportBatch) return;
+    setUndoing(true);
+    try {
+      const res = await fetch(`${BASE}api/buchungen/batch/${lastImportBatch}`, { method: "DELETE" });
+      const json = await res.json();
+      setLastImportBatch(null);
+      setImported(false);
+      toast({ title: "Import rückgängig gemacht", description: `${json.deleted} Buchung(en) gelöscht.` });
+    } catch (err: any) {
+      toast({ title: "Fehler beim Rückgängig machen", description: err.message, variant: "destructive" });
+    } finally {
+      setUndoing(false);
     }
   };
 
@@ -281,9 +301,24 @@ export default function DropboxImport() {
                 Schritt 3: Als Buchung speichern
               </p>
               {imported ? (
-                <div className="flex items-center gap-3 py-4 text-sm text-primary font-medium">
-                  <Check className="h-5 w-5" />
-                  Erfolgreich importiert! Sie können eine weitere Datei aus der Liste auswählen.
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3 text-sm text-primary font-medium">
+                    <Check className="h-5 w-5 shrink-0" />
+                    Erfolgreich importiert! Sie können eine weitere Datei aus der Liste auswählen.
+                  </div>
+                  {lastImportBatch && (
+                    <div className="flex items-center gap-3 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2">
+                      <Trash2 className="h-4 w-4 text-destructive shrink-0" />
+                      <span className="text-sm text-destructive flex-1">Fehler beim Import? Letzten Import rückgängig machen.</span>
+                      <Button
+                        type="button" variant="destructive" size="sm" className="h-7 text-xs"
+                        disabled={undoing}
+                        onClick={handleUndo}
+                      >
+                        {undoing ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <><Undo2 className="h-3.5 w-3.5 mr-1" />Rückgängig</>}
+                      </Button>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <Form {...form}>

@@ -22,4 +22,6 @@ export interface BuchungInput {
   notiz?: string | null;
   /** @nullable */
   pdfPfad?: string | null;
+  /** @nullable */
+  importBatch?: string | null;
 }
