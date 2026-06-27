@@ -101,6 +101,11 @@ export default function Buchungen() {
   const typWatch = form.watch("typ");
   const relevantKategorien = kategorien?.filter(k => k.typ === typWatch || k.typ === "beide") || [];
 
+  // Unique descriptions from existing buchungen for autocomplete
+  const beschreibungVorschlaege = Array.from(
+    new Set((buchungen ?? []).map((b) => b.beschreibung).filter(Boolean))
+  ).sort((a, b) => a.localeCompare(b, "de"));
+
   // Scroll form into view whenever it opens
   useEffect(() => {
     if (isFormOpen) {
@@ -229,6 +234,11 @@ export default function Buchungen() {
             </p>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)}>
+                <datalist id="beschreibung-vorschlaege">
+                  {beschreibungVorschlaege.map((v) => (
+                    <option key={v} value={v} />
+                  ))}
+                </datalist>
                 {/* Row 1: Typ | Datum | Betrag */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
                   <FormField
@@ -285,7 +295,7 @@ export default function Buchungen() {
                       <FormItem>
                         <FormLabel className="text-xs">Beschreibung</FormLabel>
                         <FormControl>
-                          <Input placeholder="Bezeichnung..." className="h-9" {...field} />
+                          <Input placeholder="Bezeichnung..." className="h-9" list="beschreibung-vorschlaege" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
