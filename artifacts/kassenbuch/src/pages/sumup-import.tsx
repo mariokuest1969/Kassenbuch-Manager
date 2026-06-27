@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useListKategorien, getListKategorienQueryKey, useListBuchungskonten, getListBuchungskontenQueryKey } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -47,6 +47,7 @@ export default function SumupImport() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [kategorieId, setKategorieId] = useState<number | null>(null);
   const [buchungskontoId, setBuchungskontoId] = useState<number | null>(null);
+  const [defaultsApplied, setDefaultsApplied] = useState(false);
   const [importing, setImporting] = useState(false);
   const [lastBatch, setLastBatch] = useState<string | null>(null);
   const [undoing, setUndoing] = useState(false);
@@ -54,6 +55,18 @@ export default function SumupImport() {
   const { data: kategorien } = useListKategorien({ query: { queryKey: getListKategorienQueryKey() } });
   const { data: buchungskonten } = useListBuchungskonten({ query: { queryKey: getListBuchungskontenQueryKey() } });
   const einnahmeKategorien = kategorien?.filter(k => k.typ === "einnahme" || k.typ === "beide") ?? [];
+
+  // Auto-select defaults once data has loaded
+  useEffect(() => {
+    if (defaultsApplied) return;
+    const kat = kategorien?.find(k => k.name === "Geldtransit SumUp");
+    const kto = buchungskonten?.find(k => k.nummer === "136000");
+    if (kat || kto) {
+      if (kat) setKategorieId(kat.id);
+      if (kto) setBuchungskontoId(kto.id);
+      setDefaultsApplied(true);
+    }
+  }, [kategorien, buchungskonten, defaultsApplied]);
 
   const handleLaden = async () => {
     setLoading(true);
