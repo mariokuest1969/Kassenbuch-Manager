@@ -1,9 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { format } from "date-fns";
-import { de } from "date-fns/locale";
 import { 
   useListBuchungen, getListBuchungenQueryKey,
   useListKategorien, getListKategorienQueryKey,
@@ -11,31 +9,27 @@ import {
   useCreateBuchung, useUpdateBuchung, useDeleteBuchung
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { 
-  Card, CardContent
-} from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { 
-  Form, FormControl, FormField, FormItem, FormLabel, FormMessage 
-} from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import {
-  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
-} from "@/components/ui/dialog";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
-import { Receipt, Search, Filter, Plus, Pencil, Trash2, ArrowUpRight, ArrowDownRight, MessageSquare, Download, Printer, FileText } from "lucide-react";
+import {
+  Receipt, Search, Filter, Plus, Pencil, Trash2,
+  ArrowUpRight, ArrowDownRight, MessageSquare,
+  Download, Printer, FileText, X, Check,
+} from "lucide-react";
 import { exportCsv, exportPdf, printBuchungen } from "@/lib/export";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
-import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 
 const buchungSchema = z.object({
@@ -53,13 +47,14 @@ type BuchungFormValues = z.infer<typeof buchungSchema>;
 export default function Buchungen() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  
+  const formCardRef = useRef<HTMLDivElement>(null);
+
   // Filters
   const [typFilter, setTypFilter] = useState<"einnahme" | "ausgabe" | "alle">("alle");
   const [kategorieFilter, setKategorieFilter] = useState<string>("alle");
   const [search, setSearch] = useState("");
-  
-  // Modals
+
+  // Inline form state
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [deletingId, setDeleteId] = useState<number | null>(null);
@@ -69,7 +64,6 @@ export default function Buchungen() {
   const { data: kategorien } = useListKategorien({
     query: { queryKey: getListKategorienQueryKey() }
   });
-
   const { data: buchungskonten } = useListBuchungskonten({
     query: { queryKey: getListBuchungskontenQueryKey() }
   });
@@ -87,7 +81,6 @@ export default function Buchungen() {
     { query: { queryKey: getListBuchungenQueryKey(queryParams) } }
   );
 
-  // Mutations
   const createBuchung = useCreateBuchung();
   const updateBuchung = useUpdateBuchung();
   const deleteBuchung = useDeleteBuchung();
@@ -95,11 +88,12 @@ export default function Buchungen() {
   const form = useForm<BuchungFormValues>({
     resolver: zodResolver(buchungSchema),
     defaultValues: {
-      datum: new Date().toISOString().split('T')[0],
+      datum: new Date().toISOString().split("T")[0],
       beschreibung: "",
       betrag: 0,
       typ: "ausgabe",
       kategorieId: null,
+      buchungskontoId: null,
       notiz: "",
     },
   });
@@ -107,9 +101,16 @@ export default function Buchungen() {
   const typWatch = form.watch("typ");
   const relevantKategorien = kategorien?.filter(k => k.typ === typWatch || k.typ === "beide") || [];
 
+  // Scroll form into view whenever it opens
+  useEffect(() => {
+    if (isFormOpen) {
+      setTimeout(() => formCardRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 50);
+    }
+  }, [isFormOpen]);
+
   const handleOpenAdd = () => {
     form.reset({
-      datum: new Date().toISOString().split('T')[0],
+      datum: new Date().toISOString().split("T")[0],
       beschreibung: "",
       betrag: 0,
       typ: "ausgabe",
@@ -135,6 +136,11 @@ export default function Buchungen() {
     setIsFormOpen(true);
   };
 
+  const handleCancel = () => {
+    setIsFormOpen(false);
+    setEditingId(null);
+  };
+
   const onSubmit = async (data: BuchungFormValues) => {
     setIsSubmitting(true);
     try {
@@ -146,11 +152,12 @@ export default function Buchungen() {
         toast({ title: "Buchung erstellt", description: "Die neue Buchung wurde angelegt." });
       }
       setIsFormOpen(false);
+      setEditingId(null);
       // @ts-ignore
       queryClient.invalidateQueries({ queryKey: getListBuchungenQueryKey() });
       queryClient.invalidateQueries({ queryKey: ["/api/saldo"] });
       queryClient.invalidateQueries({ queryKey: ["/api/statistik"] });
-    } catch (error) {
+    } catch {
       toast({ title: "Fehler", description: "Ein Fehler ist aufgetreten.", variant: "destructive" });
     } finally {
       setIsSubmitting(false);
@@ -178,7 +185,7 @@ export default function Buchungen() {
       queryClient.invalidateQueries({ queryKey: getListBuchungenQueryKey() });
       queryClient.invalidateQueries({ queryKey: ["/api/saldo"] });
       queryClient.invalidateQueries({ queryKey: ["/api/statistik"] });
-    } catch (error) {
+    } catch {
       toast({ title: "Fehler", description: "Buchung konnte nicht gelöscht werden.", variant: "destructive" });
     } finally {
       setDeleteId(null);
@@ -186,7 +193,8 @@ export default function Buchungen() {
   };
 
   return (
-    <div className="space-y-6 pb-20 md:pb-0">
+    <div className="space-y-4 pb-20 md:pb-0">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-foreground">Buchungen</h1>
@@ -194,31 +202,196 @@ export default function Buchungen() {
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <Button variant="outline" size="sm" onClick={() => printBuchungen(getExportRows())}>
-            <Printer className="mr-2 h-4 w-4" />
-            Drucken
+            <Printer className="mr-2 h-4 w-4" />Drucken
           </Button>
           <Button variant="outline" size="sm" onClick={() => exportCsv(getExportRows())}>
-            <Download className="mr-2 h-4 w-4" />
-            CSV
+            <Download className="mr-2 h-4 w-4" />CSV
           </Button>
           <Button variant="outline" size="sm" onClick={() => exportPdf(getExportRows())}>
-            <FileText className="mr-2 h-4 w-4" />
-            PDF
+            <FileText className="mr-2 h-4 w-4" />PDF
           </Button>
-          <Button onClick={handleOpenAdd} size="sm" className="shrink-0">
-            <Plus className="mr-2 h-4 w-4" />
-            Neue Buchung
+          <Button size="sm" onClick={isFormOpen && !editingId ? handleCancel : handleOpenAdd} className="shrink-0">
+            {isFormOpen && !editingId ? (
+              <><X className="mr-2 h-4 w-4" />Abbrechen</>
+            ) : (
+              <><Plus className="mr-2 h-4 w-4" />Neue Buchung</>
+            )}
           </Button>
         </div>
       </div>
 
+      {/* ── Inline form ── */}
+      {isFormOpen && (
+        <Card ref={formCardRef} className="shadow-sm border-border border-l-4 border-l-primary">
+          <CardContent className="p-4">
+            <p className="text-sm font-semibold text-foreground mb-4">
+              {editingId ? "Buchung bearbeiten" : "Neue Buchung"}
+            </p>
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onSubmit)}>
+                {/* Row 1: Typ | Datum | Betrag */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
+                  <FormField
+                    control={form.control}
+                    name="typ"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs">Typ</FormLabel>
+                        <Select onValueChange={(v) => { field.onChange(v); form.setValue("kategorieId", null); }} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger className="h-9">
+                              <SelectValue />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="einnahme">Einnahme</SelectItem>
+                            <SelectItem value="ausgabe">Ausgabe</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="datum"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs">Datum</FormLabel>
+                        <FormControl>
+                          <Input type="date" className="h-9" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="betrag"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs">Betrag (€)</FormLabel>
+                        <FormControl>
+                          <Input type="number" step="0.01" min="0.01" className="h-9" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="beschreibung"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs">Beschreibung</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Bezeichnung..." className="h-9" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                {/* Row 2: Kategorie | Buchungskonto | Notiz | Buttons */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
+                  <FormField
+                    control={form.control}
+                    name="kategorieId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs">Kategorie</FormLabel>
+                        <Select
+                          onValueChange={(v) => field.onChange(v === "none" ? null : parseInt(v))}
+                          value={field.value?.toString() || "none"}
+                        >
+                          <FormControl>
+                            <SelectTrigger className="h-9">
+                              <SelectValue placeholder="Keine" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="none">Keine Kategorie</SelectItem>
+                            {relevantKategorien.map(k => (
+                              <SelectItem key={k.id} value={k.id.toString()}>
+                                <div className="flex items-center gap-2">
+                                  <div className="w-2 h-2 rounded-full" style={{ backgroundColor: k.farbe }} />
+                                  {k.name}
+                                </div>
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="buchungskontoId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs">Buchungskonto</FormLabel>
+                        <Select
+                          onValueChange={(v) => field.onChange(v === "none" ? null : parseInt(v))}
+                          value={field.value?.toString() ?? "none"}
+                        >
+                          <FormControl>
+                            <SelectTrigger className="h-9">
+                              <SelectValue placeholder="Keines" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="none">Kein Buchungskonto</SelectItem>
+                            {buchungskonten?.map((k) => (
+                              <SelectItem key={k.id} value={k.id.toString()}>
+                                <span className="font-mono mr-2">{k.nummer}</span>{k.bezeichnung}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="notiz"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs">Notiz</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Optional..." className="h-9" {...field} value={field.value || ""} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <div className="flex gap-2 justify-end">
+                    <Button type="button" variant="outline" size="sm" onClick={handleCancel} className="h-9">
+                      <X className="h-4 w-4" />
+                    </Button>
+                    <Button type="submit" size="sm" disabled={isSubmitting} className="h-9 flex-1">
+                      <Check className="mr-1 h-4 w-4" />
+                      {isSubmitting ? "..." : "Speichern"}
+                    </Button>
+                  </div>
+                </div>
+              </form>
+            </Form>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* ── List card ── */}
       <Card className="shadow-sm border-border">
+        {/* Filters */}
         <div className="p-4 border-b border-border bg-muted/20 flex flex-col md:flex-row gap-4 items-center">
           <div className="relative w-full md:max-w-xs">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input 
-              placeholder="Suchen..." 
-              className="pl-9 bg-background" 
+            <Input
+              placeholder="Suchen..."
+              className="pl-9 bg-background"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -250,6 +423,8 @@ export default function Buchungen() {
             </Select>
           </div>
         </div>
+
+        {/* Rows */}
         <CardContent className="p-0">
           {isLoading ? (
             <div className="divide-y divide-border">
@@ -270,16 +445,22 @@ export default function Buchungen() {
             <div className="divide-y divide-border">
               {buchungen.map((buchung) => {
                 const isEinnahme = buchung.typ === "einnahme";
+                const isEditing = editingId === buchung.id && isFormOpen;
                 return (
-                  <div 
+                  <div
                     key={buchung.id}
-                    className="px-4 py-2 flex items-center gap-3 hover:bg-muted/30 transition-colors group"
+                    className={cn(
+                      "px-4 py-2 flex items-center gap-3 hover:bg-muted/30 transition-colors group",
+                      isEditing && "bg-primary/5"
+                    )}
                   >
                     <div className={cn(
                       "flex h-6 w-6 items-center justify-center rounded-full shrink-0",
                       isEinnahme ? "bg-[#16a34a]/10 text-[#16a34a]" : "bg-[#dc2626]/10 text-[#dc2626]"
                     )}>
-                      {isEinnahme ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
+                      {isEinnahme
+                        ? <ArrowUpRight className="h-3.5 w-3.5" />
+                        : <ArrowDownRight className="h-3.5 w-3.5" />}
                     </div>
                     <span className="text-xs text-muted-foreground shrink-0 w-20">{formatDate(buchung.datum)}</span>
                     <span className="font-medium text-foreground truncate flex-1">{buchung.beschreibung}</span>
@@ -308,10 +489,18 @@ export default function Buchungen() {
                       {isEinnahme ? "+" : "-"}{formatCurrency(buchung.betrag)}
                     </span>
                     <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => handleOpenEdit(buchung)}>
-                        <Pencil className="h-3.5 w-3.5" />
+                      <Button
+                        variant="ghost" size="icon"
+                        className={cn("h-7 w-7 text-muted-foreground", isEditing && "text-primary")}
+                        onClick={() => isEditing ? handleCancel() : handleOpenEdit(buchung)}
+                      >
+                        {isEditing ? <X className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => setDeleteId(buchung.id)}>
+                      <Button
+                        variant="ghost" size="icon"
+                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                        onClick={() => setDeleteId(buchung.id)}
+                      >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </div>
@@ -326,7 +515,10 @@ export default function Buchungen() {
               <p className="text-sm text-muted-foreground mt-1 max-w-sm">
                 Versuchen Sie, die Filter anzupassen oder erstellen Sie eine neue Buchung.
               </p>
-              <Button variant="outline" className="mt-4" onClick={() => { setTypFilter("alle"); setKategorieFilter("alle"); setSearch(""); }}>
+              <Button
+                variant="outline" className="mt-4"
+                onClick={() => { setTypFilter("alle"); setKategorieFilter("alle"); setSearch(""); }}
+              >
                 Filter zurücksetzen
               </Button>
             </div>
@@ -334,164 +526,7 @@ export default function Buchungen() {
         </CardContent>
       </Card>
 
-      <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>{editingId ? "Buchung bearbeiten" : "Neue Buchung"}</DialogTitle>
-            <DialogDescription>
-              Füllen Sie die Details zur {form.watch("typ") === "einnahme" ? "Einnahme" : "Ausgabe"} aus.
-            </DialogDescription>
-          </DialogHeader>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-2">
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="typ"
-                  render={({ field }) => (
-                    <FormItem className="col-span-2">
-                      <FormLabel>Typ</FormLabel>
-                      <Select onValueChange={(val) => { field.onChange(val); form.setValue("kategorieId", null); }} value={field.value}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="einnahme">Einnahme</SelectItem>
-                          <SelectItem value="ausgabe">Ausgabe</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="datum"
-                  render={({ field }) => (
-                    <FormItem className="col-span-2 sm:col-span-1">
-                      <FormLabel>Datum</FormLabel>
-                      <FormControl>
-                        <Input type="date" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="betrag"
-                  render={({ field }) => (
-                    <FormItem className="col-span-2 sm:col-span-1">
-                      <FormLabel>Betrag (€)</FormLabel>
-                      <FormControl>
-                        <Input type="number" step="0.01" min="0.01" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              <FormField
-                control={form.control}
-                name="beschreibung"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Beschreibung</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Wofür war die Zahlung?" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="kategorieId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Kategorie (Optional)</FormLabel>
-                    <Select 
-                      onValueChange={(v) => field.onChange(v === "none" ? null : parseInt(v))} 
-                      value={field.value?.toString() || "none"}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Keine Kategorie" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="none">Keine Kategorie</SelectItem>
-                        {relevantKategorien.map(k => (
-                          <SelectItem key={k.id} value={k.id.toString()}>
-                            <div className="flex items-center gap-2">
-                              <div className="w-2 h-2 rounded-full" style={{ backgroundColor: k.farbe }} />
-                              {k.name}
-                            </div>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="buchungskontoId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Buchungskonto (Optional)</FormLabel>
-                    <Select
-                      onValueChange={(v) => field.onChange(v === "none" ? null : parseInt(v))}
-                      value={field.value?.toString() ?? "none"}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Kein Buchungskonto" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="none">Kein Buchungskonto</SelectItem>
-                        {buchungskonten?.map((k) => (
-                          <SelectItem key={k.id} value={k.id.toString()}>
-                            <span className="font-mono mr-2">{k.nummer}</span>
-                            {k.bezeichnung}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="notiz"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Notiz (Optional)</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Zusätzliche Bemerkungen..." {...field} value={field.value || ""} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <div className="flex justify-end gap-3 pt-4">
-                <Button type="button" variant="outline" onClick={() => setIsFormOpen(false)}>
-                  Abbrechen
-                </Button>
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? "Speichern..." : "Speichern"}
-                </Button>
-              </div>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
-
+      {/* Delete confirmation */}
       <AlertDialog open={!!deletingId} onOpenChange={(open) => !open && setDeleteId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -502,7 +537,7 @@ export default function Buchungen() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Abbrechen</AlertDialogCancel>
-            <AlertDialogAction 
+            <AlertDialogAction
               onClick={handleDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
