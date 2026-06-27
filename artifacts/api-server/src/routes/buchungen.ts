@@ -27,6 +27,7 @@ const selectedFields = {
   buchungskontoNummer: buchungskontenTable.nummer,
   buchungskontoBezeichnung: buchungskontenTable.bezeichnung,
   notiz: buchungenTable.notiz,
+  pdfPfad: buchungenTable.pdfPfad,
   erstelltAm: buchungenTable.erstelltAm,
 };
 
@@ -84,6 +85,7 @@ router.post("/", async (req, res) => {
       kategorieId: body.kategorieId ?? null,
       buchungskontoId: body.buchungskontoId ?? null,
       notiz: body.notiz ?? null,
+      pdfPfad: body.pdfPfad ?? null,
     })
     .returning({ id: buchungenTable.id });
 
@@ -110,6 +112,7 @@ router.patch("/:id", async (req, res): Promise<void> => {
   if (body.kategorieId !== undefined) updates.kategorieId = body.kategorieId;
   if (body.buchungskontoId !== undefined) updates.buchungskontoId = body.buchungskontoId;
   if (body.notiz !== undefined) updates.notiz = body.notiz;
+  if (body.pdfPfad !== undefined) updates.pdfPfad = body.pdfPfad;
 
   await db.update(buchungenTable).set(updates).where(eq(buchungenTable.id, id));
   const result = await withKategorie(id);

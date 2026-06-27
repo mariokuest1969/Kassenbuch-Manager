@@ -9,6 +9,46 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Request a presigned URL for file upload
+ */
+
+
+
+
+
+export const RequestUploadUrlBody = zod.object({
+  "name": zod.string().min(1),
+  "size": zod.number().min(1),
+  "contentType": zod.string().min(1)
+})
+
+
+
+
+
+
+export const RequestUploadUrlResponse = zod.object({
+  "uploadURL": zod.string().url(),
+  "objectPath": zod.string(),
+  "metadata": zod.object({
+  "name": zod.string().min(1),
+  "size": zod.number().min(1),
+  "contentType": zod.string().min(1)
+}).optional()
+})
+
+
+/**
+ * @summary Serve an object entity
+ */
+export const GetStorageObjectParams = zod.object({
+  "objectPath": zod.coerce.string()
+})
+
+export const GetStorageObjectResponse = zod.unknown()
+
+
+/**
  * Returns server health status
  * @summary Health check
  */
@@ -41,6 +81,7 @@ export const ListBuchungenResponseItem = zod.object({
   "buchungskontoNummer": zod.string().nullish(),
   "buchungskontoBezeichnung": zod.string().nullish(),
   "notiz": zod.string().nullish(),
+  "pdfPfad": zod.string().nullish(),
   "erstelltAm": zod.coerce.date()
 })
 export const ListBuchungenResponse = zod.array(ListBuchungenResponseItem)
@@ -61,7 +102,8 @@ export const CreateBuchungBody = zod.object({
   "typ": zod.enum(['einnahme', 'ausgabe']),
   "kategorieId": zod.number().nullish(),
   "buchungskontoId": zod.number().nullish(),
-  "notiz": zod.string().nullish()
+  "notiz": zod.string().nullish(),
+  "pdfPfad": zod.string().nullish()
 })
 
 export const CreateBuchungResponse = zod.object({
@@ -77,6 +119,7 @@ export const CreateBuchungResponse = zod.object({
   "buchungskontoNummer": zod.string().nullish(),
   "buchungskontoBezeichnung": zod.string().nullish(),
   "notiz": zod.string().nullish(),
+  "pdfPfad": zod.string().nullish(),
   "erstelltAm": zod.coerce.date()
 })
 
@@ -101,6 +144,7 @@ export const GetBuchungResponse = zod.object({
   "buchungskontoNummer": zod.string().nullish(),
   "buchungskontoBezeichnung": zod.string().nullish(),
   "notiz": zod.string().nullish(),
+  "pdfPfad": zod.string().nullish(),
   "erstelltAm": zod.coerce.date()
 })
 
@@ -124,7 +168,8 @@ export const UpdateBuchungBody = zod.object({
   "typ": zod.enum(['einnahme', 'ausgabe']).optional(),
   "kategorieId": zod.number().nullish(),
   "buchungskontoId": zod.number().nullish(),
-  "notiz": zod.string().nullish()
+  "notiz": zod.string().nullish(),
+  "pdfPfad": zod.string().nullish()
 })
 
 export const UpdateBuchungResponse = zod.object({
@@ -140,6 +185,7 @@ export const UpdateBuchungResponse = zod.object({
   "buchungskontoNummer": zod.string().nullish(),
   "buchungskontoBezeichnung": zod.string().nullish(),
   "notiz": zod.string().nullish(),
+  "pdfPfad": zod.string().nullish(),
   "erstelltAm": zod.coerce.date()
 })
 
@@ -331,6 +377,7 @@ export const GetLetzteBuchungenResponseItem = zod.object({
   "buchungskontoNummer": zod.string().nullish(),
   "buchungskontoBezeichnung": zod.string().nullish(),
   "notiz": zod.string().nullish(),
+  "pdfPfad": zod.string().nullish(),
   "erstelltAm": zod.coerce.date()
 })
 export const GetLetzteBuchungenResponse = zod.array(GetLetzteBuchungenResponseItem)

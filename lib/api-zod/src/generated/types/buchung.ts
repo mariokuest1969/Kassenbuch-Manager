@@ -27,5 +27,7 @@ export interface Buchung {
   buchungskontoBezeichnung?: string | null;
   /** @nullable */
   notiz?: string | null;
+  /** @nullable */
+  pdfPfad?: string | null;
   erstelltAm: Date;
 }

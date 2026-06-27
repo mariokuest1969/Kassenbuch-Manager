@@ -7,9 +7,11 @@ import buchungstexteRouter from "./buchungstexte";
 import saldoRouter from "./saldo";
 import statistikRouter from "./statistik";
 import dropboxRouter from "./dropbox";
+import storageRouter from "./storage";
 
 const router: IRouter = Router();
 
+router.use(storageRouter);
 router.use(healthRouter);
 router.use("/buchungen", buchungenRouter);
 router.use("/kategorien", kategorienRouter);

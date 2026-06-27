@@ -20,4 +20,6 @@ export interface BuchungUpdate {
   buchungskontoId?: number | null;
   /** @nullable */
   notiz?: string | null;
+  /** @nullable */
+  pdfPfad?: string | null;
 }

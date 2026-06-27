@@ -11,6 +11,7 @@ import {
   useCreateKategorie, useCreateBuchungstext,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useUpload } from "@workspace/object-storage-web";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,10 +30,13 @@ import {
   Receipt, Search, Filter, Plus, Pencil, Trash2,
   ArrowUpRight, ArrowDownRight, MessageSquare,
   Download, Printer, FileText, X, Check, Bookmark,
+  Paperclip, ExternalLink,
 } from "lucide-react";
 import { exportCsv, exportPdf, printBuchungen } from "@/lib/export";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+
+const BASE_URL = import.meta.env.BASE_URL ?? "/";
 
 const buchungSchema = z.object({
   datum: z.string(),
@@ -42,6 +46,7 @@ const buchungSchema = z.object({
   kategorieId: z.number().nullable().optional(),
   buchungskontoId: z.number().nullable().optional(),
   notiz: z.string().nullable().optional(),
+  pdfPfad: z.string().nullable().optional(),
 });
 
 type BuchungFormValues = z.infer<typeof buchungSchema>;
@@ -98,6 +103,11 @@ export default function Buchungen() {
   const deleteBuchung = useDeleteBuchung();
   const createKategorie = useCreateKategorie();
   const createBuchungstext = useCreateBuchungstext();
+
+  const { uploadFile, isUploading: isPdfUploading } = useUpload({
+    basePath: `${BASE_URL}api/storage`,
+    onError: () => toast({ title: "PDF-Upload fehlgeschlagen", variant: "destructive" }),
+  });
 
   const form = useForm<BuchungFormValues>({
     resolver: zodResolver(buchungSchema),
@@ -169,6 +179,7 @@ export default function Buchungen() {
       kategorieId: null,
       buchungskontoId: null,
       notiz: "",
+      pdfPfad: null,
     });
     setEditingId(null);
     setIsFormOpen(true);
@@ -183,6 +194,7 @@ export default function Buchungen() {
       kategorieId: buchung.kategorieId,
       buchungskontoId: buchung.buchungskontoId ?? null,
       notiz: buchung.notiz || "",
+      pdfPfad: buchung.pdfPfad ?? null,
     });
     setEditingId(buchung.id);
     setIsFormOpen(true);
@@ -509,11 +521,68 @@ export default function Buchungen() {
                     <Button type="button" variant="outline" size="sm" onClick={handleCancel} className="h-9">
                       <X className="h-4 w-4" />
                     </Button>
-                    <Button type="submit" size="sm" disabled={isSubmitting} className="h-9 flex-1">
+                    <Button type="submit" size="sm" disabled={isSubmitting || isPdfUploading} className="h-9 flex-1">
                       <Check className="mr-1 h-4 w-4" />
                       {isSubmitting ? "..." : "Speichern"}
                     </Button>
                   </div>
+                </div>
+
+                {/* PDF row */}
+                <div className="mt-3 pt-3 border-t border-border">
+                  <FormField
+                    control={form.control}
+                    name="pdfPfad"
+                    render={({ field }) => (
+                      <FormItem>
+                        <div className="flex items-center gap-3">
+                          <FormLabel className="text-xs text-muted-foreground whitespace-nowrap">PDF-Anhang</FormLabel>
+                          {field.value ? (
+                            <div className="flex items-center gap-2 flex-1">
+                              <a
+                                href={`${BASE_URL}api/storage${field.value}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center gap-1.5 text-xs text-primary hover:underline"
+                              >
+                                <FileText className="h-3.5 w-3.5" />
+                                PDF öffnen
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                              <Button
+                                type="button" variant="ghost" size="icon"
+                                className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                                onClick={() => field.onChange(null)}
+                              >
+                                <X className="h-3 w-3" />
+                              </Button>
+                            </div>
+                          ) : (
+                            <label className="flex items-center gap-1.5 cursor-pointer text-xs text-muted-foreground hover:text-foreground transition-colors">
+                              <Paperclip className="h-3.5 w-3.5" />
+                              {isPdfUploading ? "Wird hochgeladen..." : "PDF hochladen"}
+                              <input
+                                type="file"
+                                accept="application/pdf"
+                                className="hidden"
+                                disabled={isPdfUploading}
+                                onChange={async (e) => {
+                                  const file = e.target.files?.[0];
+                                  if (!file) return;
+                                  const result = await uploadFile(file);
+                                  if (result) {
+                                    field.onChange(result.objectPath);
+                                    toast({ title: "PDF hochgeladen", description: file.name });
+                                  }
+                                  e.target.value = "";
+                                }}
+                              />
+                            </label>
+                          )}
+                        </div>
+                      </FormItem>
+                    )}
+                  />
                 </div>
               </form>
             </Form>
@@ -619,6 +688,17 @@ export default function Buchungen() {
                           {buchung.notiz}
                         </PopoverContent>
                       </Popover>
+                    )}
+                    {(buchung as any).pdfPfad && (
+                      <a
+                        href={`${BASE_URL}api/storage${(buchung as any).pdfPfad}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="PDF öffnen"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Paperclip className="h-3.5 w-3.5 text-primary/60 hover:text-primary cursor-pointer shrink-0" />
+                      </a>
                     )}
                     <span className={cn(
                       "font-semibold whitespace-nowrap shrink-0 w-28 text-right",
