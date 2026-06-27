@@ -7,7 +7,7 @@ import {
   useCreateBuchungskonto, useDeleteBuchungskonto,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -69,29 +69,28 @@ export default function Buchungskonten() {
   };
 
   return (
-    <div className="space-y-6 pb-20 md:pb-0">
+    <div className="space-y-4 pb-20 md:pb-0">
+      {/* Header */}
       <div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Buchungskonten</h1>
         <p className="text-muted-foreground mt-1">Verwalten Sie Ihre Buchungskonten für die Buchungsmaske.</p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="shadow-sm border-border">
-          <CardHeader>
-            <CardTitle className="text-base">Neues Konto anlegen</CardTitle>
-            <CardDescription>Kontonummer und Bezeichnung eingeben</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+      {/* Inline form */}
+      <Card className="shadow-sm border-border border-l-4 border-l-primary">
+        <CardContent className="p-4">
+          <p className="text-sm font-semibold text-foreground mb-4">Neues Konto anlegen</p>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)}>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-end">
                 <FormField
                   control={form.control}
                   name="nummer"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Kontonummer</FormLabel>
+                      <FormLabel className="text-xs">Kontonummer</FormLabel>
                       <FormControl>
-                        <Input placeholder="z. B. 4200" {...field} />
+                        <Input placeholder="z.B. 4200" className="h-9 font-mono" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -102,78 +101,83 @@ export default function Buchungskonten() {
                   name="bezeichnung"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Bezeichnung</FormLabel>
+                      <FormLabel className="text-xs">Bezeichnung</FormLabel>
                       <FormControl>
-                        <Input placeholder="z. B. Bürokosten" {...field} />
+                        <Input placeholder="z.B. Bürokosten" className="h-9" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-                <Button type="submit" className="w-full" disabled={isSubmitting}>
+                <Button type="submit" size="sm" disabled={isSubmitting} className="h-9">
                   <Plus className="mr-2 h-4 w-4" />
                   {isSubmitting ? "Speichern..." : "Konto anlegen"}
                 </Button>
-              </form>
-            </Form>
-          </CardContent>
-        </Card>
+              </div>
+            </form>
+          </Form>
+        </CardContent>
+      </Card>
 
-        <div className="lg:col-span-2">
-          <Card className="shadow-sm border-border">
-            <CardHeader>
-              <CardTitle className="text-base">Vorhandene Konten</CardTitle>
-              <CardDescription>{konten?.length ?? 0} Konto{konten?.length !== 1 ? "n" : ""} angelegt</CardDescription>
-            </CardHeader>
-            <CardContent className="p-0">
-              {isLoading ? (
-                <div className="p-4 space-y-2">
-                  {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+      {/* List */}
+      <Card className="shadow-sm border-border">
+        <CardContent className="p-0">
+          {isLoading ? (
+            <div className="p-4 space-y-2">
+              {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+            </div>
+          ) : !konten?.length ? (
+            <div className="flex flex-col items-center justify-center py-16 text-center">
+              <BookMarked className="h-12 w-12 text-muted-foreground/30 mb-4" />
+              <h3 className="text-lg font-medium text-foreground">Keine Buchungskonten vorhanden</h3>
+              <p className="text-sm text-muted-foreground mt-1">
+                Legen Sie Ihr erstes Buchungskonto über das Formular oben an.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-border">
+              {konten.map((konto) => (
+                <div
+                  key={konto.id}
+                  className="flex items-center gap-4 px-4 py-3 hover:bg-muted/30 transition-colors group"
+                >
+                  <span className="font-mono text-sm font-semibold text-foreground w-16 shrink-0">
+                    {konto.nummer}
+                  </span>
+                  <span className="flex-1 text-sm text-foreground">{konto.bezeichnung}</span>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        variant="ghost" size="icon"
+                        className="h-7 w-7 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Buchungskonto löschen?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Das Konto <strong>{konto.nummer} – {konto.bezeichnung}</strong> wird gelöscht. Bestehende Buchungen bleiben erhalten — das Konto wird dort nur entfernt.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Abbrechen</AlertDialogCancel>
+                        <AlertDialogAction
+                          onClick={() => handleDelete(konto.id)}
+                          className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                        >
+                          Löschen
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
                 </div>
-              ) : !konten?.length ? (
-                <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-3">
-                  <BookMarked className="h-10 w-10 opacity-30" />
-                  <p className="text-sm">Noch keine Buchungskonten angelegt</p>
-                </div>
-              ) : (
-                <div className="divide-y divide-border">
-                  {konten.map((konto) => (
-                    <div key={konto.id} className="flex items-center gap-4 px-4 py-3 hover:bg-muted/30 transition-colors group">
-                      <span className="font-mono text-sm font-semibold text-foreground w-16 shrink-0">{konto.nummer}</span>
-                      <span className="flex-1 text-sm text-foreground">{konto.bezeichnung}</span>
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Buchungskonto löschen?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              Das Konto <strong>{konto.nummer} – {konto.bezeichnung}</strong> wird gelöscht. Buchungen, die dieses Konto verwenden, werden nicht gelöscht — das Konto wird dort nur entfernt.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>Abbrechen</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => handleDelete(konto.id)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                              Löschen
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
