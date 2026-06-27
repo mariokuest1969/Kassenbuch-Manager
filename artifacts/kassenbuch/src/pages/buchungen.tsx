@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -105,6 +105,34 @@ export default function Buchungen() {
   const beschreibungVorschlaege = Array.from(
     new Set((buchungen ?? []).map((b) => b.beschreibung).filter(Boolean))
   ).sort((a, b) => a.localeCompare(b, "de"));
+
+  // Lookup map: description → most-recently-used {typ, kategorieId, buchungskontoId}
+  // buchungen are sorted newest-first from the API, so first hit = most recent
+  const beschreibungLookup = useMemo(() => {
+    const map = new Map<string, { typ: "einnahme" | "ausgabe"; kategorieId: number | null; buchungskontoId: number | null }>();
+    for (const b of (buchungen ?? [])) {
+      if (!map.has(b.beschreibung)) {
+        map.set(b.beschreibung, {
+          typ: b.typ as "einnahme" | "ausgabe",
+          kategorieId: b.kategorieId ?? null,
+          buchungskontoId: b.buchungskontoId ?? null,
+        });
+      }
+    }
+    return map;
+  }, [buchungen]);
+
+  // Auto-fill Typ, Kategorie, Buchungskonto when a known description is selected
+  const beschreibungWatch = form.watch("beschreibung");
+  useEffect(() => {
+    if (!isFormOpen || editingId) return; // only for new bookings
+    const match = beschreibungLookup.get(beschreibungWatch);
+    if (match) {
+      form.setValue("typ", match.typ);
+      form.setValue("kategorieId", match.kategorieId);
+      form.setValue("buchungskontoId", match.buchungskontoId);
+    }
+  }, [beschreibungWatch, beschreibungLookup, isFormOpen, editingId]);
 
   // Scroll form into view whenever it opens
   useEffect(() => {
