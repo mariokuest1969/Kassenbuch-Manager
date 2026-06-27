@@ -3,17 +3,27 @@ import { Router } from "express";
 const router = Router();
 
 const SUMUP_API = "https://api.sumup.com/v0.1";
+const FETCH_TIMEOUT_MS = 15_000;
 
 async function sumupFetch(path: string): Promise<Response> {
   const key = process.env.SUMUP_API_KEY;
   if (!key) throw new Error("SUMUP_API_KEY nicht konfiguriert");
-  return fetch(`${SUMUP_API}${path}`, {
-    headers: { Authorization: `Bearer ${key}` },
-  });
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+
+  try {
+    const resp = await fetch(`${SUMUP_API}${path}`, {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: controller.signal,
+    });
+    return resp;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // GET /sumup/transactions?von=2026-06-01&bis=2026-06-30
-// Returns daily aggregated totals of SUCCESSFUL card payments
 router.get("/transactions", async (req, res) => {
   const { von, bis } = req.query as Record<string, string>;
 
@@ -26,57 +36,41 @@ router.get("/transactions", async (req, res) => {
     const startTs = new Date(`${von}T00:00:00.000Z`).toISOString();
     const endTs   = new Date(`${bis}T23:59:59.999Z`).toISOString();
 
-    // Paginate through all transactions in the date range
-    const allItems: Array<{
-      amount: number;
-      timestamp: string;
-      status: string;
-      type: string;
-      card_type?: string;
-      refunded_amount?: number;
-    }> = [];
+    const url = `/me/transactions/history?limit=100&order=descending&oldest_time=${encodeURIComponent(startTs)}&newest_time=${encodeURIComponent(endTs)}`;
 
-    let nextId: string | null = null;
-    const limit = 100;
+    const resp = await sumupFetch(url);
 
-    do {
-      let url = `/me/transactions/history?limit=${limit}&order=descending&oldest_time=${startTs}&newest_time=${endTs}&statuses[]=SUCCESSFUL`;
-      if (nextId) url += `&older_than=${nextId}`;
+    if (!resp.ok) {
+      const errText = await resp.text().catch(() => "");
+      req.log.error({ status: resp.status, errText }, "SumUp API error");
+      res.status(502).json({ error: `SumUp-Fehler: ${resp.status}` });
+      return;
+    }
 
-      const resp = await sumupFetch(url);
-      if (!resp.ok) {
-        const errText = await resp.text();
-        req.log.error({ status: resp.status, errText }, "SumUp API error");
-        res.status(502).json({ error: `SumUp-Fehler: ${resp.status}` });
-        return;
-      }
+    const data = await resp.json() as {
+      items?: Array<{
+        amount: number;
+        timestamp: string;
+        status: string;
+        type: string;
+        card_type?: string;
+        refunded_amount?: number;
+      }>;
+    };
 
-      const data = await resp.json() as { items: typeof allItems; links?: { next?: string } };
-      const items = data.items ?? [];
-      allItems.push(...items);
+    const items = data.items ?? [];
 
-      // SumUp pagination: if we got a full page, use last item id as cursor
-      if (items.length === limit) {
-        nextId = items[items.length - 1].timestamp;
-      } else {
-        nextId = null;
-      }
-    } while (nextId);
-
-    // Aggregate by date (local date from timestamp)
+    // Aggregate by date, only SUCCESSFUL PAYMENTs
     const byDate: Record<string, { date: string; total: number; count: number; cardTypes: Record<string, number> }> = {};
 
-    for (const tx of allItems) {
+    for (const tx of items) {
       if (tx.type !== "PAYMENT" || tx.status !== "SUCCESSFUL") continue;
       const net = (tx.amount ?? 0) - (tx.refunded_amount ?? 0);
       if (net <= 0) continue;
 
-      // Use UTC date (SumUp timestamps are UTC)
       const date = tx.timestamp.slice(0, 10);
+      if (!byDate[date]) byDate[date] = { date, total: 0, count: 0, cardTypes: {} };
 
-      if (!byDate[date]) {
-        byDate[date] = { date, total: 0, count: 0, cardTypes: {} };
-      }
       byDate[date].total += net;
       byDate[date].count += 1;
       const ct = tx.card_type ?? "Unbekannt";
@@ -87,10 +81,18 @@ router.get("/transactions", async (req, res) => {
       .sort((a, b) => a.date.localeCompare(b.date))
       .map((d) => ({ ...d, total: Math.round(d.total * 100) / 100 }));
 
-    res.json({ tage, gesamt: Math.round(tage.reduce((s, d) => s + d.total, 0) * 100) / 100 });
-  } catch (err) {
-    req.log.error({ err }, "SumUp transactions error");
-    res.status(500).json({ error: "Interner Fehler beim Abrufen der SumUp-Daten" });
+    res.json({
+      tage,
+      gesamt: Math.round(tage.reduce((s, d) => s + d.total, 0) * 100) / 100,
+    });
+  } catch (err: any) {
+    if (err?.name === "AbortError") {
+      req.log.error({ err }, "SumUp API timeout");
+      res.status(504).json({ error: "SumUp-API antwortet nicht (Timeout). Bitte erneut versuchen." });
+    } else {
+      req.log.error({ err }, "SumUp transactions error");
+      res.status(500).json({ error: "Interner Fehler beim Abrufen der SumUp-Daten" });
+    }
   }
 });
 
