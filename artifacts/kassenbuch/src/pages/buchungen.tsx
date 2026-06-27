@@ -31,7 +31,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { Receipt, Search, Filter, Plus, Pencil, Trash2, ArrowUpRight, ArrowDownRight, Calendar as CalendarIcon, MessageSquare } from "lucide-react";
+import { Receipt, Search, Filter, Plus, Pencil, Trash2, ArrowUpRight, ArrowDownRight, MessageSquare, Download, Printer, FileText } from "lucide-react";
+import { exportCsv, exportPdf, printBuchungen } from "@/lib/export";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -156,6 +157,18 @@ export default function Buchungen() {
     }
   };
 
+  const getExportRows = () =>
+    (buchungen ?? []).map((b) => ({
+      datum: b.datum,
+      beschreibung: b.beschreibung,
+      typ: b.typ,
+      betrag: b.betrag,
+      kategorieName: b.kategorieName,
+      buchungskontoNummer: b.buchungskontoNummer,
+      buchungskontoBezeichnung: b.buchungskontoBezeichnung,
+      notiz: b.notiz,
+    }));
+
   const handleDelete = async () => {
     if (!deletingId) return;
     try {
@@ -179,10 +192,24 @@ export default function Buchungen() {
           <h1 className="text-3xl font-bold tracking-tight text-foreground">Buchungen</h1>
           <p className="text-muted-foreground mt-1">Verwalten Sie hier alle Einnahmen und Ausgaben.</p>
         </div>
-        <Button onClick={handleOpenAdd} className="shrink-0">
-          <Plus className="mr-2 h-4 w-4" />
-          Neue Buchung
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button variant="outline" size="sm" onClick={() => printBuchungen(getExportRows())}>
+            <Printer className="mr-2 h-4 w-4" />
+            Drucken
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => exportCsv(getExportRows())}>
+            <Download className="mr-2 h-4 w-4" />
+            CSV
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => exportPdf(getExportRows())}>
+            <FileText className="mr-2 h-4 w-4" />
+            PDF
+          </Button>
+          <Button onClick={handleOpenAdd} size="sm" className="shrink-0">
+            <Plus className="mr-2 h-4 w-4" />
+            Neue Buchung
+          </Button>
+        </div>
       </div>
 
       <Card className="shadow-sm border-border">
