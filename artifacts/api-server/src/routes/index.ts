@@ -8,6 +8,7 @@ import saldoRouter from "./saldo";
 import statistikRouter from "./statistik";
 import dropboxRouter from "./dropbox";
 import storageRouter from "./storage";
+import sumupRouter from "./sumup";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use("/buchungstexte", buchungstexteRouter);
 router.use("/saldo", saldoRouter);
 router.use("/statistik", statistikRouter);
 router.use("/dropbox", dropboxRouter);
+router.use("/sumup", sumupRouter);
 
 export default router;
