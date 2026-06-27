@@ -10,6 +10,7 @@ export const buchungenTable = pgTable("buchungen", {
   betrag: numeric("betrag", { precision: 12, scale: 2 }).notNull(),
   typ: text("typ").notNull().$type<"einnahme" | "ausgabe">(),
   kategorieId: integer("kategorie_id").references(() => kategorienTable.id, { onDelete: "set null" }),
+  buchungskonto: text("buchungskonto"),
   notiz: text("notiz"),
   erstelltAm: timestamp("erstellt_am").defaultNow().notNull(),
 });

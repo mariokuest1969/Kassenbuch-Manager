@@ -20,6 +20,8 @@ export interface Buchung {
   /** @nullable */
   kategoriefarbe?: string | null;
   /** @nullable */
+  buchungskonto?: string | null;
+  /** @nullable */
   notiz?: string | null;
   erstelltAm: Date;
 }

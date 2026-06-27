@@ -30,6 +30,8 @@ export interface Buchung {
   /** @nullable */
   kategoriefarbe?: string | null;
   /** @nullable */
+  buchungskonto?: string | null;
+  /** @nullable */
   notiz?: string | null;
   erstelltAm: string;
 }
@@ -52,6 +54,8 @@ export interface BuchungInput {
   /** @nullable */
   kategorieId?: number | null;
   /** @nullable */
+  buchungskonto?: string | null;
+  /** @nullable */
   notiz?: string | null;
 }
 
@@ -72,6 +76,8 @@ export interface BuchungUpdate {
   typ?: BuchungUpdateTyp;
   /** @nullable */
   kategorieId?: number | null;
+  /** @nullable */
+  buchungskonto?: string | null;
   /** @nullable */
   notiz?: string | null;
 }

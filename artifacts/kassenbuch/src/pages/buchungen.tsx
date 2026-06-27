@@ -42,6 +42,7 @@ const buchungSchema = z.object({
   betrag: z.coerce.number().positive("Betrag muss größer als 0 sein"),
   typ: z.enum(["einnahme", "ausgabe"]),
   kategorieId: z.number().nullable().optional(),
+  buchungskonto: z.string().nullable().optional(),
   notiz: z.string().nullable().optional(),
 });
 
@@ -107,6 +108,7 @@ export default function Buchungen() {
       betrag: 0,
       typ: "ausgabe",
       kategorieId: null,
+      buchungskonto: "",
       notiz: "",
     });
     setEditingId(null);
@@ -120,6 +122,7 @@ export default function Buchungen() {
       betrag: buchung.betrag,
       typ: buchung.typ,
       kategorieId: buchung.kategorieId,
+      buchungskonto: buchung.buchungskonto || "",
       notiz: buchung.notiz || "",
     });
     setEditingId(buchung.id);
@@ -423,6 +426,19 @@ export default function Buchungen() {
                         ))}
                       </SelectContent>
                     </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="buchungskonto"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Buchungskonto (Optional)</FormLabel>
+                    <FormControl>
+                      <Input placeholder="z. B. 4200, Bürokosten..." {...field} value={field.value || ""} />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}

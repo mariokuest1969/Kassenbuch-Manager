@@ -277,6 +277,8 @@ components:
           type: ["string", "null"]
         kategoriefarbe:
           type: ["string", "null"]
+        buchungskonto:
+          type: ["string", "null"]
         notiz:
           type: ["string", "null"]
         erstelltAm:
@@ -301,6 +303,8 @@ components:
           enum: [einnahme, ausgabe]
         kategorieId:
           type: ["integer", "null"]
+        buchungskonto:
+          type: ["string", "null"]
         notiz:
           type: ["string", "null"]
 
@@ -321,6 +325,8 @@ components:
           enum: [einnahme, ausgabe]
         kategorieId:
           type: ["integer", "null"]
+        buchungskonto:
+          type: ["string", "null"]
         notiz:
           type: ["string", "null"]
 

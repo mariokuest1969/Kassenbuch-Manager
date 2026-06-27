@@ -25,6 +25,7 @@ const withKategorie = async (buchungId: number) => {
       kategorieId: buchungenTable.kategorieId,
       kategorieName: kategorienTable.name,
       kategoriefarbe: kategorienTable.farbe,
+      buchungskonto: buchungenTable.buchungskonto,
       notiz: buchungenTable.notiz,
       erstelltAm: buchungenTable.erstelltAm,
     })
@@ -48,6 +49,7 @@ router.get("/letzte", async (req, res) => {
       kategorieId: buchungenTable.kategorieId,
       kategorieName: kategorienTable.name,
       kategoriefarbe: kategorienTable.farbe,
+      buchungskonto: buchungenTable.buchungskonto,
       notiz: buchungenTable.notiz,
       erstelltAm: buchungenTable.erstelltAm,
     })
@@ -79,6 +81,7 @@ router.get("/", async (req, res) => {
       kategorieId: buchungenTable.kategorieId,
       kategorieName: kategorienTable.name,
       kategoriefarbe: kategorienTable.farbe,
+      buchungskonto: buchungenTable.buchungskonto,
       notiz: buchungenTable.notiz,
       erstelltAm: buchungenTable.erstelltAm,
     })
@@ -100,6 +103,7 @@ router.post("/", async (req, res) => {
       betrag: String(body.betrag),
       typ: body.typ as "einnahme" | "ausgabe",
       kategorieId: body.kategorieId ?? null,
+      buchungskonto: body.buchungskonto ?? null,
       notiz: body.notiz ?? null,
     })
     .returning({ id: buchungenTable.id });
@@ -128,6 +132,7 @@ router.patch("/:id", async (req, res): Promise<void> => {
   if (body.betrag !== undefined) updates.betrag = String(body.betrag);
   if (body.typ !== undefined) updates.typ = body.typ;
   if (body.kategorieId !== undefined) updates.kategorieId = body.kategorieId;
+  if (body.buchungskonto !== undefined) updates.buchungskonto = body.buchungskonto;
   if (body.notiz !== undefined) updates.notiz = body.notiz;
 
   await db.update(buchungenTable).set(updates).where(eq(buchungenTable.id, id));

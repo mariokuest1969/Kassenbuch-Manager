@@ -37,6 +37,7 @@ export const ListBuchungenResponseItem = zod.object({
   "kategorieId": zod.number().nullish(),
   "kategorieName": zod.string().nullish(),
   "kategoriefarbe": zod.string().nullish(),
+  "buchungskonto": zod.string().nullish(),
   "notiz": zod.string().nullish(),
   "erstelltAm": zod.coerce.date()
 })
@@ -57,6 +58,7 @@ export const CreateBuchungBody = zod.object({
   "betrag": zod.number().gt(createBuchungBodyBetragExclusiveMin),
   "typ": zod.enum(['einnahme', 'ausgabe']),
   "kategorieId": zod.number().nullish(),
+  "buchungskonto": zod.string().nullish(),
   "notiz": zod.string().nullish()
 })
 
@@ -69,6 +71,7 @@ export const CreateBuchungResponse = zod.object({
   "kategorieId": zod.number().nullish(),
   "kategorieName": zod.string().nullish(),
   "kategoriefarbe": zod.string().nullish(),
+  "buchungskonto": zod.string().nullish(),
   "notiz": zod.string().nullish(),
   "erstelltAm": zod.coerce.date()
 })
@@ -90,6 +93,7 @@ export const GetBuchungResponse = zod.object({
   "kategorieId": zod.number().nullish(),
   "kategorieName": zod.string().nullish(),
   "kategoriefarbe": zod.string().nullish(),
+  "buchungskonto": zod.string().nullish(),
   "notiz": zod.string().nullish(),
   "erstelltAm": zod.coerce.date()
 })
@@ -113,6 +117,7 @@ export const UpdateBuchungBody = zod.object({
   "betrag": zod.number().gt(updateBuchungBodyBetragExclusiveMin).optional(),
   "typ": zod.enum(['einnahme', 'ausgabe']).optional(),
   "kategorieId": zod.number().nullish(),
+  "buchungskonto": zod.string().nullish(),
   "notiz": zod.string().nullish()
 })
 
@@ -125,6 +130,7 @@ export const UpdateBuchungResponse = zod.object({
   "kategorieId": zod.number().nullish(),
   "kategorieName": zod.string().nullish(),
   "kategoriefarbe": zod.string().nullish(),
+  "buchungskonto": zod.string().nullish(),
   "notiz": zod.string().nullish(),
   "erstelltAm": zod.coerce.date()
 })
@@ -237,6 +243,7 @@ export const GetLetzteBuchungenResponseItem = zod.object({
   "kategorieId": zod.number().nullish(),
   "kategorieName": zod.string().nullish(),
   "kategoriefarbe": zod.string().nullish(),
+  "buchungskonto": zod.string().nullish(),
   "notiz": zod.string().nullish(),
   "erstelltAm": zod.coerce.date()
 })
