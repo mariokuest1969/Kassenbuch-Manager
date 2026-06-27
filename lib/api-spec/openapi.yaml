@@ -16,6 +16,8 @@ tags:
     description: Buchungskategorien
   - name: buchungskonten
     description: Buchungskonten
+  - name: buchungstexte
+    description: Standard-Buchungstexte
   - name: statistik
     description: Auswertungen und Saldo
 
@@ -239,6 +241,53 @@ paths:
         "204":
           description: Buchungskonto gelöscht
 
+  /buchungstexte:
+    get:
+      operationId: listBuchungstexte
+      tags: [buchungstexte]
+      summary: Alle Buchungstexte auflisten
+      responses:
+        "200":
+          description: Liste der Buchungstexte
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Buchungstext"
+    post:
+      operationId: createBuchungstext
+      tags: [buchungstexte]
+      summary: Neuen Buchungstext erstellen
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BuchungstextInput"
+      responses:
+        "201":
+          description: Buchungstext erstellt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Buchungstext"
+
+  /buchungstexte/{id}:
+    delete:
+      operationId: deleteBuchungstext
+      tags: [buchungstexte]
+      summary: Buchungstext löschen
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Buchungstext gelöscht
+
   /saldo:
     get:
       operationId: getSaldo
@@ -429,6 +478,23 @@ components:
           type: string
           minLength: 1
         bezeichnung:
+          type: string
+          minLength: 1
+
+    Buchungstext:
+      type: object
+      required: [id, text]
+      properties:
+        id:
+          type: integer
+        text:
+          type: string
+
+    BuchungstextInput:
+      type: object
+      required: [text]
+      properties:
+        text:
           type: string
           minLength: 1
 

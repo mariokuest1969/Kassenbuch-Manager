@@ -11,6 +11,8 @@ export * from './buchungInput';
 export * from './buchungInputTyp';
 export * from './buchungskonto';
 export * from './buchungskontoInput';
+export * from './buchungstext';
+export * from './buchungstextInput';
 export * from './buchungTyp';
 export * from './buchungUpdate';
 export * from './buchungUpdateTyp';

@@ -131,6 +131,16 @@ export interface BuchungskontoInput {
   bezeichnung: string;
 }
 
+export interface Buchungstext {
+  id: number;
+  text: string;
+}
+
+export interface BuchungstextInput {
+  /** @minLength 1 */
+  text: string;
+}
+
 export interface Saldo {
   saldo: number;
   gesamtEinnahmen: number;

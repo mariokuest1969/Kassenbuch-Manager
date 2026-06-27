@@ -237,6 +237,42 @@ export const DeleteBuchungskontoResponse = zod.void()
 
 
 /**
+ * @summary Alle Buchungstexte auflisten
+ */
+export const ListBuchungstexteResponseItem = zod.object({
+  "id": zod.number(),
+  "text": zod.string()
+})
+export const ListBuchungstexteResponse = zod.array(ListBuchungstexteResponseItem)
+
+
+/**
+ * @summary Neuen Buchungstext erstellen
+ */
+
+
+
+export const CreateBuchungstextBody = zod.object({
+  "text": zod.string().min(1)
+})
+
+export const CreateBuchungstextResponse = zod.object({
+  "id": zod.number(),
+  "text": zod.string()
+})
+
+
+/**
+ * @summary Buchungstext löschen
+ */
+export const DeleteBuchungstextParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeleteBuchungstextResponse = zod.void()
+
+
+/**
  * @summary Aktueller Kassenbestand
  */
 export const GetSaldoResponse = zod.object({

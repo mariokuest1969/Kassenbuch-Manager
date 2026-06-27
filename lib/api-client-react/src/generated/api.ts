@@ -25,6 +25,8 @@ import type {
   BuchungUpdate,
   Buchungskonto,
   BuchungskontoInput,
+  Buchungstext,
+  BuchungstextInput,
   GetLetzteBuchungenParams,
   GetStatistikParams,
   HealthStatus,
@@ -944,6 +946,223 @@ export const useDeleteBuchungskonto = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getDeleteBuchungskontoMutationOptions(options));
+    }
+
+export const getListBuchungstexteUrl = () => {
+
+
+
+
+  return `/api/buchungstexte`
+}
+
+/**
+ * @summary Alle Buchungstexte auflisten
+ */
+export const listBuchungstexte = async ( options?: RequestInit): Promise<Buchungstext[]> => {
+
+  return customFetch<Buchungstext[]>(getListBuchungstexteUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListBuchungstexteQueryKey = () => {
+    return [
+    `/api/buchungstexte`
+    ] as const;
+    }
+
+
+export const getListBuchungstexteQueryOptions = <TData = Awaited<ReturnType<typeof listBuchungstexte>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listBuchungstexte>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListBuchungstexteQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listBuchungstexte>>> = ({ signal }) => listBuchungstexte({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listBuchungstexte>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListBuchungstexteQueryResult = NonNullable<Awaited<ReturnType<typeof listBuchungstexte>>>
+export type ListBuchungstexteQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Alle Buchungstexte auflisten
+ */
+
+export function useListBuchungstexte<TData = Awaited<ReturnType<typeof listBuchungstexte>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listBuchungstexte>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListBuchungstexteQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateBuchungstextUrl = () => {
+
+
+
+
+  return `/api/buchungstexte`
+}
+
+/**
+ * @summary Neuen Buchungstext erstellen
+ */
+export const createBuchungstext = async (buchungstextInput: BuchungstextInput, options?: RequestInit): Promise<Buchungstext> => {
+
+  return customFetch<Buchungstext>(getCreateBuchungstextUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(buchungstextInput)
+  }
+);}
+
+
+
+
+export const getCreateBuchungstextMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBuchungstext>>, TError,{data: BodyType<BuchungstextInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createBuchungstext>>, TError,{data: BodyType<BuchungstextInput>}, TContext> => {
+
+const mutationKey = ['createBuchungstext'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createBuchungstext>>, {data: BodyType<BuchungstextInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createBuchungstext(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateBuchungstextMutationResult = NonNullable<Awaited<ReturnType<typeof createBuchungstext>>>
+    export type CreateBuchungstextMutationBody = BodyType<BuchungstextInput>
+    export type CreateBuchungstextMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Neuen Buchungstext erstellen
+ */
+export const useCreateBuchungstext = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBuchungstext>>, TError,{data: BodyType<BuchungstextInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createBuchungstext>>,
+        TError,
+        {data: BodyType<BuchungstextInput>},
+        TContext
+      > => {
+      return useMutation(getCreateBuchungstextMutationOptions(options));
+    }
+
+export const getDeleteBuchungstextUrl = (id: number,) => {
+
+
+
+
+  return `/api/buchungstexte/${id}`
+}
+
+/**
+ * @summary Buchungstext löschen
+ */
+export const deleteBuchungstext = async (id: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteBuchungstextUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteBuchungstextMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteBuchungstext>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteBuchungstext>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteBuchungstext'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteBuchungstext>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteBuchungstext(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteBuchungstextMutationResult = NonNullable<Awaited<ReturnType<typeof deleteBuchungstext>>>
+
+    export type DeleteBuchungstextMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Buchungstext löschen
+ */
+export const useDeleteBuchungstext = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteBuchungstext>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteBuchungstext>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteBuchungstextMutationOptions(options));
     }
 
 export const getGetSaldoUrl = () => {

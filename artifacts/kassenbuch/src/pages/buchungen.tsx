@@ -6,7 +6,9 @@ import {
   useListBuchungen, getListBuchungenQueryKey,
   useListKategorien, getListKategorienQueryKey,
   useListBuchungskonten, getListBuchungskontenQueryKey,
-  useCreateBuchung, useUpdateBuchung, useDeleteBuchung
+  useListBuchungstexte, getListBuchungstexteQueryKey,
+  useCreateBuchung, useUpdateBuchung, useDeleteBuchung,
+  useCreateKategorie, useCreateBuchungstext,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
@@ -26,7 +28,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   Receipt, Search, Filter, Plus, Pencil, Trash2,
   ArrowUpRight, ArrowDownRight, MessageSquare,
-  Download, Printer, FileText, X, Check,
+  Download, Printer, FileText, X, Check, Bookmark,
 } from "lucide-react";
 import { exportCsv, exportPdf, printBuchungen } from "@/lib/export";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
@@ -60,12 +62,22 @@ export default function Buchungen() {
   const [deletingId, setDeleteId] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Category quick-create popover
+  const [katPopoverOpen, setKatPopoverOpen] = useState(false);
+  const [newKatName, setNewKatName] = useState("");
+  const [newKatTyp, setNewKatTyp] = useState<"einnahme" | "ausgabe" | "beide">("ausgabe");
+  const [newKatFarbe, setNewKatFarbe] = useState("#dc2626");
+  const [katSaving, setKatSaving] = useState(false);
+
   // Queries
   const { data: kategorien } = useListKategorien({
     query: { queryKey: getListKategorienQueryKey() }
   });
   const { data: buchungskonten } = useListBuchungskonten({
     query: { queryKey: getListBuchungskontenQueryKey() }
+  });
+  const { data: buchungstexte } = useListBuchungstexte({
+    query: { queryKey: getListBuchungstexteQueryKey() }
   });
 
   const queryParams = {
@@ -84,6 +96,8 @@ export default function Buchungen() {
   const createBuchung = useCreateBuchung();
   const updateBuchung = useUpdateBuchung();
   const deleteBuchung = useDeleteBuchung();
+  const createKategorie = useCreateKategorie();
+  const createBuchungstext = useCreateBuchungstext();
 
   const form = useForm<BuchungFormValues>({
     resolver: zodResolver(buchungSchema),
@@ -101,10 +115,15 @@ export default function Buchungen() {
   const typWatch = form.watch("typ");
   const relevantKategorien = kategorien?.filter(k => k.typ === typWatch || k.typ === "beide") || [];
 
-  // Unique descriptions from existing buchungen for autocomplete
-  const beschreibungVorschlaege = Array.from(
-    new Set((buchungen ?? []).map((b) => b.beschreibung).filter(Boolean))
-  ).sort((a, b) => a.localeCompare(b, "de"));
+  // Merged autocomplete: saved Buchungstexte first, then unique descriptions from buchungen
+  const beschreibungVorschlaege = useMemo(() => {
+    const saved = new Set((buchungstexte ?? []).map((t) => t.text));
+    const fromBuchungen = (buchungen ?? []).map((b) => b.beschreibung).filter((t) => !saved.has(t));
+    return [
+      ...[...saved].sort((a, b) => a.localeCompare(b, "de")),
+      ...Array.from(new Set(fromBuchungen)).sort((a, b) => a.localeCompare(b, "de")),
+    ];
+  }, [buchungstexte, buchungen]);
 
   // Lookup map: description → most-recently-used {typ, kategorieId, buchungskontoId}
   // buchungen are sorted newest-first from the API, so first hit = most recent
@@ -172,6 +191,38 @@ export default function Buchungen() {
   const handleCancel = () => {
     setIsFormOpen(false);
     setEditingId(null);
+  };
+
+  const handleCreateKategorie = async () => {
+    if (!newKatName.trim()) return;
+    setKatSaving(true);
+    try {
+      const created = await createKategorie.mutateAsync({ data: { name: newKatName.trim(), typ: newKatTyp, farbe: newKatFarbe } });
+      queryClient.invalidateQueries({ queryKey: getListKategorienQueryKey() });
+      form.setValue("kategorieId", created.id);
+      form.setValue("typ", newKatTyp === "beide" ? form.getValues("typ") : newKatTyp as "einnahme" | "ausgabe");
+      setKatPopoverOpen(false);
+      setNewKatName("");
+      setNewKatTyp("ausgabe");
+      setNewKatFarbe("#dc2626");
+      toast({ title: "Kategorie erstellt", description: `„${created.name}" wurde angelegt und ausgewählt.` });
+    } catch {
+      toast({ title: "Fehler", description: "Kategorie konnte nicht erstellt werden.", variant: "destructive" });
+    } finally {
+      setKatSaving(false);
+    }
+  };
+
+  const handleSaveBuchungstext = async () => {
+    const text = beschreibungWatch.trim();
+    if (!text) return;
+    try {
+      await createBuchungstext.mutateAsync({ data: { text } });
+      queryClient.invalidateQueries({ queryKey: getListBuchungstexteQueryKey() });
+      toast({ title: "Buchungstext gespeichert", description: `„${text}" steht jetzt als Vorlage bereit.` });
+    } catch {
+      toast({ title: "Buchungstext existiert bereits oder Fehler", variant: "destructive" });
+    }
   };
 
   const onSubmit = async (data: BuchungFormValues) => {
@@ -322,9 +373,20 @@ export default function Buchungen() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel className="text-xs">Beschreibung</FormLabel>
-                        <FormControl>
-                          <Input placeholder="Bezeichnung..." className="h-9" list="beschreibung-vorschlaege" {...field} />
-                        </FormControl>
+                        <div className="flex gap-1">
+                          <FormControl>
+                            <Input placeholder="Bezeichnung..." className="h-9" list="beschreibung-vorschlaege" {...field} />
+                          </FormControl>
+                          <Button
+                            type="button" variant="ghost" size="icon"
+                            className="h-9 w-9 shrink-0 text-muted-foreground hover:text-primary"
+                            title="Als Buchungstext speichern"
+                            disabled={!field.value?.trim()}
+                            onClick={handleSaveBuchungstext}
+                          >
+                            <Bookmark className="h-4 w-4" />
+                          </Button>
+                        </div>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -339,27 +401,65 @@ export default function Buchungen() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel className="text-xs">Kategorie</FormLabel>
-                        <Select
-                          onValueChange={(v) => field.onChange(v === "none" ? null : parseInt(v))}
-                          value={field.value?.toString() || "none"}
-                        >
-                          <FormControl>
-                            <SelectTrigger className="h-9">
-                              <SelectValue placeholder="Keine" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="none">Keine Kategorie</SelectItem>
-                            {relevantKategorien.map(k => (
-                              <SelectItem key={k.id} value={k.id.toString()}>
-                                <div className="flex items-center gap-2">
-                                  <div className="w-2 h-2 rounded-full" style={{ backgroundColor: k.farbe }} />
-                                  {k.name}
-                                </div>
+                        <div className="flex gap-1">
+                          <Select
+                            onValueChange={(v) => field.onChange(v === "none" ? null : parseInt(v))}
+                            value={field.value?.toString() || "none"}
+                          >
+                            <FormControl>
+                              <SelectTrigger className="h-9">
+                                <SelectValue placeholder="Keine" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="none">Keine Kategorie</SelectItem>
+                              {relevantKategorien.map(k => (
+                                <SelectItem key={k.id} value={k.id.toString()}>
+                                  <div className="flex items-center gap-2">
+                                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor: k.farbe }} />
+                                    {k.name}
+                                  </div>
                               </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
+                          <Popover open={katPopoverOpen} onOpenChange={setKatPopoverOpen}>
+                            <PopoverTrigger asChild>
+                              <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0" title="Neue Kategorie anlegen">
+                                <Plus className="h-4 w-4" />
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-72 p-3" align="start">
+                              <p className="text-sm font-semibold mb-3">Neue Kategorie</p>
+                              <div className="space-y-2">
+                                <Input
+                                  placeholder="Name..."
+                                  className="h-8 text-sm"
+                                  value={newKatName}
+                                  onChange={(e) => setNewKatName(e.target.value)}
+                                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleCreateKategorie(); }}}
+                                />
+                                <Select value={newKatTyp} onValueChange={(v: any) => setNewKatTyp(v)}>
+                                  <SelectTrigger className="h-8 text-sm">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="einnahme">Einnahme</SelectItem>
+                                    <SelectItem value="ausgabe">Ausgabe</SelectItem>
+                                    <SelectItem value="beide">Beide</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                                <div className="flex gap-2 items-center">
+                                  <input type="color" value={newKatFarbe} onChange={(e) => setNewKatFarbe(e.target.value)} className="h-8 w-8 cursor-pointer rounded border border-input bg-background p-0.5 shrink-0" />
+                                  <Input placeholder="#dc2626" value={newKatFarbe} onChange={(e) => setNewKatFarbe(e.target.value)} className="h-8 text-sm font-mono uppercase" />
+                                </div>
+                                <Button size="sm" className="w-full h-8" type="button" onClick={handleCreateKategorie} disabled={katSaving || !newKatName.trim()}>
+                                  {katSaving ? "Speichern..." : "Anlegen & auswählen"}
+                                </Button>
+                              </div>
+                            </PopoverContent>
+                          </Popover>
+                        </div>
                         <FormMessage />
                       </FormItem>
                     )}

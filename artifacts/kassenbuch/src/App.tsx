@@ -12,6 +12,7 @@ import Statistik from "@/pages/statistik";
 import Kategorien from "@/pages/kategorien";
 import Buchungskonten from "@/pages/buchungskonten";
 import Auswertung from "@/pages/auswertung";
+import Buchungstexte from "@/pages/buchungstexte";
 
 const queryClient = new QueryClient();
 
@@ -25,6 +26,7 @@ function Router() {
         <Route path="/kategorien" component={Kategorien} />
         <Route path="/buchungskonten" component={Buchungskonten} />
         <Route path="/auswertung" component={Auswertung} />
+        <Route path="/buchungstexte" component={Buchungstexte} />
         <Route component={NotFound} />
       </Switch>
     </Layout>
