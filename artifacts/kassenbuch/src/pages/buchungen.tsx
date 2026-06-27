@@ -237,61 +237,48 @@ export default function Buchungen() {
                 const isEinnahme = buchung.typ === "einnahme";
                 return (
                   <div 
-                    key={buchung.id} 
-                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-muted/30 transition-colors group"
+                    key={buchung.id}
+                    className="px-4 py-2 flex items-center gap-3 hover:bg-muted/30 transition-colors group"
                   >
-                    <div className="flex items-start sm:items-center gap-4">
-                      <div className={cn(
-                        "flex h-10 w-10 items-center justify-center rounded-full shrink-0",
-                        isEinnahme ? "bg-[#16a34a]/10 text-[#16a34a]" : "bg-[#dc2626]/10 text-[#dc2626]"
-                      )}>
-                        {isEinnahme ? <ArrowUpRight className="h-5 w-5" /> : <ArrowDownRight className="h-5 w-5" />}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <p className="font-medium text-foreground">{buchung.beschreibung}</p>
-                          {buchung.notiz && (
-                            <Popover>
-                              <PopoverTrigger asChild>
-                                <MessageSquare className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground cursor-pointer" />
-                              </PopoverTrigger>
-                              <PopoverContent className="w-auto p-3 max-w-xs text-sm">
-                                {buchung.notiz}
-                              </PopoverContent>
-                            </Popover>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
-                          <span>{formatDate(buchung.datum)}</span>
-                          {buchung.kategorieName && (
-                            <>
-                              <span>•</span>
-                              <span className="flex items-center gap-1">
-                                {buchung.kategoriefarbe && (
-                                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: buchung.kategoriefarbe }} />
-                                )}
-                                {buchung.kategorieName}
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      </div>
+                    <div className={cn(
+                      "flex h-6 w-6 items-center justify-center rounded-full shrink-0",
+                      isEinnahme ? "bg-[#16a34a]/10 text-[#16a34a]" : "bg-[#dc2626]/10 text-[#dc2626]"
+                    )}>
+                      {isEinnahme ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
                     </div>
-                    <div className="flex items-center justify-between sm:justify-end gap-4 sm:ml-auto w-full sm:w-auto pl-14 sm:pl-0">
-                      <div className={cn(
-                        "font-semibold whitespace-nowrap",
-                        isEinnahme ? "text-[#16a34a]" : "text-[#dc2626]"
-                      )}>
-                        {isEinnahme ? "+" : "-"}{formatCurrency(buchung.betrag)}
-                      </div>
-                      <div className="flex items-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={() => handleOpenEdit(buchung)}>
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => setDeleteId(buchung.id)}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
+                    <span className="text-xs text-muted-foreground shrink-0 w-20">{formatDate(buchung.datum)}</span>
+                    <span className="font-medium text-foreground truncate flex-1">{buchung.beschreibung}</span>
+                    {buchung.kategorieName && (
+                      <span className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
+                        {buchung.kategoriefarbe && (
+                          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: buchung.kategoriefarbe }} />
+                        )}
+                        {buchung.kategorieName}
+                      </span>
+                    )}
+                    {buchung.notiz && (
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <MessageSquare className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground cursor-pointer shrink-0" />
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-3 max-w-xs text-sm">
+                          {buchung.notiz}
+                        </PopoverContent>
+                      </Popover>
+                    )}
+                    <span className={cn(
+                      "font-semibold whitespace-nowrap shrink-0 w-28 text-right",
+                      isEinnahme ? "text-[#16a34a]" : "text-[#dc2626]"
+                    )}>
+                      {isEinnahme ? "+" : "-"}{formatCurrency(buchung.betrag)}
+                    </span>
+                    <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => handleOpenEdit(buchung)}>
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => setDeleteId(buchung.id)}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
                     </div>
                   </div>
                 );
