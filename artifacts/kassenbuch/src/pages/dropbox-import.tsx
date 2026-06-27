@@ -16,6 +16,24 @@ import { cn, formatCurrency } from "@/lib/utils";
 
 const BASE = import.meta.env.BASE_URL ?? "/";
 
+// Parse rocInvoiceItem_LakeHouse_0035_260604_224729
+// Segments: [0]=rocInvoiceItem [1]=Location [2]=ZNr [3]=YYMMDD [4]=Time
+function parseFilename(name: string): { datum: string; zNr: string } {
+  const base = name.replace(/\.txt$/i, "");
+  const parts = base.split("_");
+  // Z-Nummer is the 3rd segment (index 2), YYMMDD is 4th (index 3)
+  const zNr = parts[2] ?? "";
+  const yymmdd = parts[3] ?? "";
+  let datum = new Date().toISOString().split("T")[0];
+  if (/^\d{6}$/.test(yymmdd)) {
+    const yy = yymmdd.slice(0, 2);
+    const mm = yymmdd.slice(2, 4);
+    const dd = yymmdd.slice(4, 6);
+    datum = `20${yy}-${mm}-${dd}`;
+  }
+  return { datum, zNr };
+}
+
 async function apiPost(path: string, body: unknown) {
   const res = await fetch(`${BASE}api/dropbox${path}`, {
     method: "POST",
@@ -109,17 +127,18 @@ export default function DropboxImport() {
     setPreview(null);
     setImported(false);
     try {
+      const { datum, zNr } = parseFilename(fileName);
       const data = await apiPost("/preview", { path: filePath });
       setPreview(data.preview);
-      // Pre-fill the form
+      const zLabel = zNr ? ` Z${zNr}` : "";
       form.reset({
-        datum: new Date().toISOString().split("T")[0],
-        beschreibung: `Tagesabschluss ${data.preview.titel || fileName}`.trim(),
+        datum,
+        beschreibung: `Tagesabschluss${zLabel}`.trim(),
         betrag: data.preview.brutto,
         typ: "einnahme",
         kategorieId: null,
         buchungskontoId: null,
-        notiz: `Belege: ${data.preview.anzahlBelege}, Gäste: ${data.preview.anzahlGaeste}`,
+        notiz: `Z${zNr} | Belege: ${data.preview.anzahlBelege} | Gäste: ${data.preview.anzahlGaeste}`,
       });
     } catch (err: any) {
       toast({ title: "Fehler beim Lesen der Datei", description: err.message, variant: "destructive" });
