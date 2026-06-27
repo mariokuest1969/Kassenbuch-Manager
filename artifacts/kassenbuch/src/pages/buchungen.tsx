@@ -7,6 +7,7 @@ import { de } from "date-fns/locale";
 import { 
   useListBuchungen, getListBuchungenQueryKey,
   useListKategorien, getListKategorienQueryKey,
+  useListBuchungskonten, getListBuchungskontenQueryKey,
   useCreateBuchung, useUpdateBuchung, useDeleteBuchung
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -42,7 +43,7 @@ const buchungSchema = z.object({
   betrag: z.coerce.number().positive("Betrag muss größer als 0 sein"),
   typ: z.enum(["einnahme", "ausgabe"]),
   kategorieId: z.number().nullable().optional(),
-  buchungskonto: z.string().nullable().optional(),
+  buchungskontoId: z.number().nullable().optional(),
   notiz: z.string().nullable().optional(),
 });
 
@@ -66,6 +67,10 @@ export default function Buchungen() {
   // Queries
   const { data: kategorien } = useListKategorien({
     query: { queryKey: getListKategorienQueryKey() }
+  });
+
+  const { data: buchungskonten } = useListBuchungskonten({
+    query: { queryKey: getListBuchungskontenQueryKey() }
   });
 
   const queryParams = {
@@ -108,7 +113,7 @@ export default function Buchungen() {
       betrag: 0,
       typ: "ausgabe",
       kategorieId: null,
-      buchungskonto: "",
+      buchungskontoId: null,
       notiz: "",
     });
     setEditingId(null);
@@ -122,7 +127,7 @@ export default function Buchungen() {
       betrag: buchung.betrag,
       typ: buchung.typ,
       kategorieId: buchung.kategorieId,
-      buchungskonto: buchung.buchungskonto || "",
+      buchungskontoId: buchung.buchungskontoId ?? null,
       notiz: buchung.notiz || "",
     });
     setEditingId(buchung.id);
@@ -407,13 +412,29 @@ export default function Buchungen() {
               />
               <FormField
                 control={form.control}
-                name="buchungskonto"
+                name="buchungskontoId"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Buchungskonto (Optional)</FormLabel>
-                    <FormControl>
-                      <Input placeholder="z. B. 4200, Bürokosten..." {...field} value={field.value || ""} />
-                    </FormControl>
+                    <Select
+                      onValueChange={(v) => field.onChange(v === "none" ? null : parseInt(v))}
+                      value={field.value?.toString() ?? "none"}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Kein Buchungskonto" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="none">Kein Buchungskonto</SelectItem>
+                        {buchungskonten?.map((k) => (
+                          <SelectItem key={k.id} value={k.id.toString()}>
+                            <span className="font-mono mr-2">{k.nummer}</span>
+                            {k.bezeichnung}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}

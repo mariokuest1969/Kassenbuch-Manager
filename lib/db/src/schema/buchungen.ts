@@ -2,6 +2,7 @@ import { pgTable, serial, text, date, numeric, integer, timestamp } from "drizzl
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { kategorienTable } from "./kategorien";
+import { buchungskontenTable } from "./buchungskonten";
 
 export const buchungenTable = pgTable("buchungen", {
   id: serial("id").primaryKey(),
@@ -10,7 +11,7 @@ export const buchungenTable = pgTable("buchungen", {
   betrag: numeric("betrag", { precision: 12, scale: 2 }).notNull(),
   typ: text("typ").notNull().$type<"einnahme" | "ausgabe">(),
   kategorieId: integer("kategorie_id").references(() => kategorienTable.id, { onDelete: "set null" }),
-  buchungskonto: text("buchungskonto"),
+  buchungskontoId: integer("buchungskonto_id").references(() => buchungskontenTable.id, { onDelete: "set null" }),
   notiz: text("notiz"),
   erstelltAm: timestamp("erstellt_am").defaultNow().notNull(),
 });

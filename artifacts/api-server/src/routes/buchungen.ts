@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { buchungenTable, kategorienTable } from "@workspace/db";
-import { eq, desc, and, gte, lte, ilike, sql } from "drizzle-orm";
+import { buchungenTable, kategorienTable, buchungskontenTable } from "@workspace/db";
+import { eq, desc, and, gte, lte, ilike } from "drizzle-orm";
 import {
   ListBuchungenQueryParams,
   CreateBuchungBody,
@@ -14,96 +14,75 @@ import {
 
 const router = Router();
 
-const withKategorie = async (buchungId: number) => {
-  const rows = await db
-    .select({
-      id: buchungenTable.id,
-      datum: buchungenTable.datum,
-      beschreibung: buchungenTable.beschreibung,
-      betrag: buchungenTable.betrag,
-      typ: buchungenTable.typ,
-      kategorieId: buchungenTable.kategorieId,
-      kategorieName: kategorienTable.name,
-      kategoriefarbe: kategorienTable.farbe,
-      buchungskonto: buchungenTable.buchungskonto,
-      notiz: buchungenTable.notiz,
-      erstelltAm: buchungenTable.erstelltAm,
-    })
+const selectedFields = {
+  id: buchungenTable.id,
+  datum: buchungenTable.datum,
+  beschreibung: buchungenTable.beschreibung,
+  betrag: buchungenTable.betrag,
+  typ: buchungenTable.typ,
+  kategorieId: buchungenTable.kategorieId,
+  kategorieName: kategorienTable.name,
+  kategoriefarbe: kategorienTable.farbe,
+  buchungskontoId: buchungenTable.buchungskontoId,
+  buchungskontoNummer: buchungskontenTable.nummer,
+  buchungskontoBezeichnung: buchungskontenTable.bezeichnung,
+  notiz: buchungenTable.notiz,
+  erstelltAm: buchungenTable.erstelltAm,
+};
+
+const withJoins = () =>
+  db
+    .select(selectedFields)
     .from(buchungenTable)
     .leftJoin(kategorienTable, eq(buchungenTable.kategorieId, kategorienTable.id))
-    .where(eq(buchungenTable.id, buchungId));
+    .leftJoin(buchungskontenTable, eq(buchungenTable.buchungskontoId, buchungskontenTable.id));
+
+const toResponse = (r: typeof selectedFields & { betrag: string }) => ({
+  ...r,
+  betrag: Number(r.betrag),
+});
+
+const withKategorie = async (buchungId: number) => {
+  const rows = await withJoins().where(eq(buchungenTable.id, buchungId));
   return rows[0] ?? null;
 };
 
 router.get("/letzte", async (req, res) => {
   const query = GetLetzteBuchungenQueryParams.parse(req.query);
   const limit = query.limit ?? 10;
-
-  const rows = await db
-    .select({
-      id: buchungenTable.id,
-      datum: buchungenTable.datum,
-      beschreibung: buchungenTable.beschreibung,
-      betrag: buchungenTable.betrag,
-      typ: buchungenTable.typ,
-      kategorieId: buchungenTable.kategorieId,
-      kategorieName: kategorienTable.name,
-      kategoriefarbe: kategorienTable.farbe,
-      buchungskonto: buchungenTable.buchungskonto,
-      notiz: buchungenTable.notiz,
-      erstelltAm: buchungenTable.erstelltAm,
-    })
-    .from(buchungenTable)
-    .leftJoin(kategorienTable, eq(buchungenTable.kategorieId, kategorienTable.id))
+  const rows = await withJoins()
     .orderBy(desc(buchungenTable.datum), desc(buchungenTable.erstelltAm))
     .limit(limit);
-
   res.json(rows.map((r) => ({ ...r, betrag: Number(r.betrag) })));
 });
 
 router.get("/", async (req, res) => {
   const query = ListBuchungenQueryParams.parse(req.query);
   const conditions = [];
-
   if (query.typ) conditions.push(eq(buchungenTable.typ, query.typ as "einnahme" | "ausgabe"));
   if (query.kategorieId != null) conditions.push(eq(buchungenTable.kategorieId, query.kategorieId));
   if (query.von) conditions.push(gte(buchungenTable.datum, query.von));
   if (query.bis) conditions.push(lte(buchungenTable.datum, query.bis));
   if (query.suche) conditions.push(ilike(buchungenTable.beschreibung, `%${query.suche}%`));
 
-  const rows = await db
-    .select({
-      id: buchungenTable.id,
-      datum: buchungenTable.datum,
-      beschreibung: buchungenTable.beschreibung,
-      betrag: buchungenTable.betrag,
-      typ: buchungenTable.typ,
-      kategorieId: buchungenTable.kategorieId,
-      kategorieName: kategorienTable.name,
-      kategoriefarbe: kategorienTable.farbe,
-      buchungskonto: buchungenTable.buchungskonto,
-      notiz: buchungenTable.notiz,
-      erstelltAm: buchungenTable.erstelltAm,
-    })
-    .from(buchungenTable)
-    .leftJoin(kategorienTable, eq(buchungenTable.kategorieId, kategorienTable.id))
+  const rows = await withJoins()
     .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(desc(buchungenTable.datum), desc(buchungenTable.erstelltAm));
-
   res.json(rows.map((r) => ({ ...r, betrag: Number(r.betrag) })));
 });
 
 router.post("/", async (req, res) => {
   const body = CreateBuchungBody.parse(req.body);
+  const datum = typeof body.datum === "string" ? body.datum : (body.datum as unknown as Date).toISOString().slice(0, 10);
   const [inserted] = await db
     .insert(buchungenTable)
     .values({
-      datum: typeof body.datum === "string" ? body.datum : (body.datum as unknown as Date).toISOString().slice(0, 10),
+      datum,
       beschreibung: body.beschreibung,
       betrag: String(body.betrag),
       typ: body.typ as "einnahme" | "ausgabe",
       kategorieId: body.kategorieId ?? null,
-      buchungskonto: body.buchungskonto ?? null,
+      buchungskontoId: body.buchungskontoId ?? null,
       notiz: body.notiz ?? null,
     })
     .returning({ id: buchungenTable.id });
@@ -115,10 +94,7 @@ router.post("/", async (req, res) => {
 router.get("/:id", async (req, res): Promise<void> => {
   const { id } = GetBuchungParams.parse({ id: Number(req.params.id) });
   const result = await withKategorie(id);
-  if (!result) {
-    res.status(404).json({ error: "Buchung nicht gefunden" });
-    return;
-  }
+  if (!result) { res.status(404).json({ error: "Buchung nicht gefunden" }); return; }
   res.json({ ...result, betrag: Number(result.betrag) });
 });
 
@@ -132,15 +108,12 @@ router.patch("/:id", async (req, res): Promise<void> => {
   if (body.betrag !== undefined) updates.betrag = String(body.betrag);
   if (body.typ !== undefined) updates.typ = body.typ;
   if (body.kategorieId !== undefined) updates.kategorieId = body.kategorieId;
-  if (body.buchungskonto !== undefined) updates.buchungskonto = body.buchungskonto;
+  if (body.buchungskontoId !== undefined) updates.buchungskontoId = body.buchungskontoId;
   if (body.notiz !== undefined) updates.notiz = body.notiz;
 
   await db.update(buchungenTable).set(updates).where(eq(buchungenTable.id, id));
   const result = await withKategorie(id);
-  if (!result) {
-    res.status(404).json({ error: "Buchung nicht gefunden" });
-    return;
-  }
+  if (!result) { res.status(404).json({ error: "Buchung nicht gefunden" }); return; }
   res.json({ ...result, betrag: Number(result.betrag) });
 });
 

@@ -14,6 +14,8 @@ tags:
     description: Kassenbuchungen (Einnahmen & Ausgaben)
   - name: kategorien
     description: Buchungskategorien
+  - name: buchungskonten
+    description: Buchungskonten
   - name: statistik
     description: Auswertungen und Saldo
 
@@ -190,6 +192,53 @@ paths:
         "204":
           description: Kategorie gelöscht
 
+  /buchungskonten:
+    get:
+      operationId: listBuchungskonten
+      tags: [buchungskonten]
+      summary: Alle Buchungskonten auflisten
+      responses:
+        "200":
+          description: Buchungskonten
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Buchungskonto"
+    post:
+      operationId: createBuchungskonto
+      tags: [buchungskonten]
+      summary: Neues Buchungskonto erstellen
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BuchungskontoInput"
+      responses:
+        "201":
+          description: Buchungskonto erstellt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Buchungskonto"
+
+  /buchungskonten/{id}:
+    delete:
+      operationId: deleteBuchungskonto
+      tags: [buchungskonten]
+      summary: Buchungskonto löschen
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Buchungskonto gelöscht
+
   /saldo:
     get:
       operationId: getSaldo
@@ -277,7 +326,11 @@ components:
           type: ["string", "null"]
         kategoriefarbe:
           type: ["string", "null"]
-        buchungskonto:
+        buchungskontoId:
+          type: ["integer", "null"]
+        buchungskontoNummer:
+          type: ["string", "null"]
+        buchungskontoBezeichnung:
           type: ["string", "null"]
         notiz:
           type: ["string", "null"]
@@ -303,8 +356,8 @@ components:
           enum: [einnahme, ausgabe]
         kategorieId:
           type: ["integer", "null"]
-        buchungskonto:
-          type: ["string", "null"]
+        buchungskontoId:
+          type: ["integer", "null"]
         notiz:
           type: ["string", "null"]
 
@@ -325,8 +378,8 @@ components:
           enum: [einnahme, ausgabe]
         kategorieId:
           type: ["integer", "null"]
-        buchungskonto:
-          type: ["string", "null"]
+        buchungskontoId:
+          type: ["integer", "null"]
         notiz:
           type: ["string", "null"]
 
@@ -356,6 +409,28 @@ components:
           enum: [einnahme, ausgabe, beide]
         farbe:
           type: string
+
+    Buchungskonto:
+      type: object
+      required: [id, nummer, bezeichnung]
+      properties:
+        id:
+          type: integer
+        nummer:
+          type: string
+        bezeichnung:
+          type: string
+
+    BuchungskontoInput:
+      type: object
+      required: [nummer, bezeichnung]
+      properties:
+        nummer:
+          type: string
+          minLength: 1
+        bezeichnung:
+          type: string
+          minLength: 1
 
     Saldo:
       type: object

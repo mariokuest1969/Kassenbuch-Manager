@@ -37,7 +37,9 @@ export const ListBuchungenResponseItem = zod.object({
   "kategorieId": zod.number().nullish(),
   "kategorieName": zod.string().nullish(),
   "kategoriefarbe": zod.string().nullish(),
-  "buchungskonto": zod.string().nullish(),
+  "buchungskontoId": zod.number().nullish(),
+  "buchungskontoNummer": zod.string().nullish(),
+  "buchungskontoBezeichnung": zod.string().nullish(),
   "notiz": zod.string().nullish(),
   "erstelltAm": zod.coerce.date()
 })
@@ -58,7 +60,7 @@ export const CreateBuchungBody = zod.object({
   "betrag": zod.number().gt(createBuchungBodyBetragExclusiveMin),
   "typ": zod.enum(['einnahme', 'ausgabe']),
   "kategorieId": zod.number().nullish(),
-  "buchungskonto": zod.string().nullish(),
+  "buchungskontoId": zod.number().nullish(),
   "notiz": zod.string().nullish()
 })
 
@@ -71,7 +73,9 @@ export const CreateBuchungResponse = zod.object({
   "kategorieId": zod.number().nullish(),
   "kategorieName": zod.string().nullish(),
   "kategoriefarbe": zod.string().nullish(),
-  "buchungskonto": zod.string().nullish(),
+  "buchungskontoId": zod.number().nullish(),
+  "buchungskontoNummer": zod.string().nullish(),
+  "buchungskontoBezeichnung": zod.string().nullish(),
   "notiz": zod.string().nullish(),
   "erstelltAm": zod.coerce.date()
 })
@@ -93,7 +97,9 @@ export const GetBuchungResponse = zod.object({
   "kategorieId": zod.number().nullish(),
   "kategorieName": zod.string().nullish(),
   "kategoriefarbe": zod.string().nullish(),
-  "buchungskonto": zod.string().nullish(),
+  "buchungskontoId": zod.number().nullish(),
+  "buchungskontoNummer": zod.string().nullish(),
+  "buchungskontoBezeichnung": zod.string().nullish(),
   "notiz": zod.string().nullish(),
   "erstelltAm": zod.coerce.date()
 })
@@ -117,7 +123,7 @@ export const UpdateBuchungBody = zod.object({
   "betrag": zod.number().gt(updateBuchungBodyBetragExclusiveMin).optional(),
   "typ": zod.enum(['einnahme', 'ausgabe']).optional(),
   "kategorieId": zod.number().nullish(),
-  "buchungskonto": zod.string().nullish(),
+  "buchungskontoId": zod.number().nullish(),
   "notiz": zod.string().nullish()
 })
 
@@ -130,7 +136,9 @@ export const UpdateBuchungResponse = zod.object({
   "kategorieId": zod.number().nullish(),
   "kategorieName": zod.string().nullish(),
   "kategoriefarbe": zod.string().nullish(),
-  "buchungskonto": zod.string().nullish(),
+  "buchungskontoId": zod.number().nullish(),
+  "buchungskontoNummer": zod.string().nullish(),
+  "buchungskontoBezeichnung": zod.string().nullish(),
   "notiz": zod.string().nullish(),
   "erstelltAm": zod.coerce.date()
 })
@@ -189,6 +197,46 @@ export const DeleteKategorieResponse = zod.void()
 
 
 /**
+ * @summary Alle Buchungskonten auflisten
+ */
+export const ListBuchungskontenResponseItem = zod.object({
+  "id": zod.number(),
+  "nummer": zod.string(),
+  "bezeichnung": zod.string()
+})
+export const ListBuchungskontenResponse = zod.array(ListBuchungskontenResponseItem)
+
+
+/**
+ * @summary Neues Buchungskonto erstellen
+ */
+
+
+
+
+export const CreateBuchungskontoBody = zod.object({
+  "nummer": zod.string().min(1),
+  "bezeichnung": zod.string().min(1)
+})
+
+export const CreateBuchungskontoResponse = zod.object({
+  "id": zod.number(),
+  "nummer": zod.string(),
+  "bezeichnung": zod.string()
+})
+
+
+/**
+ * @summary Buchungskonto löschen
+ */
+export const DeleteBuchungskontoParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeleteBuchungskontoResponse = zod.void()
+
+
+/**
  * @summary Aktueller Kassenbestand
  */
 export const GetSaldoResponse = zod.object({
@@ -243,7 +291,9 @@ export const GetLetzteBuchungenResponseItem = zod.object({
   "kategorieId": zod.number().nullish(),
   "kategorieName": zod.string().nullish(),
   "kategoriefarbe": zod.string().nullish(),
-  "buchungskonto": zod.string().nullish(),
+  "buchungskontoId": zod.number().nullish(),
+  "buchungskontoNummer": zod.string().nullish(),
+  "buchungskontoBezeichnung": zod.string().nullish(),
   "notiz": zod.string().nullish(),
   "erstelltAm": zod.coerce.date()
 })

@@ -30,7 +30,11 @@ export interface Buchung {
   /** @nullable */
   kategoriefarbe?: string | null;
   /** @nullable */
-  buchungskonto?: string | null;
+  buchungskontoId?: number | null;
+  /** @nullable */
+  buchungskontoNummer?: string | null;
+  /** @nullable */
+  buchungskontoBezeichnung?: string | null;
   /** @nullable */
   notiz?: string | null;
   erstelltAm: string;
@@ -54,7 +58,7 @@ export interface BuchungInput {
   /** @nullable */
   kategorieId?: number | null;
   /** @nullable */
-  buchungskonto?: string | null;
+  buchungskontoId?: number | null;
   /** @nullable */
   notiz?: string | null;
 }
@@ -77,7 +81,7 @@ export interface BuchungUpdate {
   /** @nullable */
   kategorieId?: number | null;
   /** @nullable */
-  buchungskonto?: string | null;
+  buchungskontoId?: number | null;
   /** @nullable */
   notiz?: string | null;
 }
@@ -112,6 +116,19 @@ export interface KategorieInput {
   name: string;
   typ: KategorieInputTyp;
   farbe: string;
+}
+
+export interface Buchungskonto {
+  id: number;
+  nummer: string;
+  bezeichnung: string;
+}
+
+export interface BuchungskontoInput {
+  /** @minLength 1 */
+  nummer: string;
+  /** @minLength 1 */
+  bezeichnung: string;
 }
 
 export interface Saldo {

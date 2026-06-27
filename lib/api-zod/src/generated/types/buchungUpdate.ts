@@ -17,7 +17,7 @@ export interface BuchungUpdate {
   /** @nullable */
   kategorieId?: number | null;
   /** @nullable */
-  buchungskonto?: string | null;
+  buchungskontoId?: number | null;
   /** @nullable */
   notiz?: string | null;
 }
