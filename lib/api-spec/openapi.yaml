@@ -3,13 +3,20 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Kassenbuch API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: buchungen
+    description: Kassenbuchungen (Einnahmen & Ausgaben)
+  - name: kategorien
+    description: Buchungskategorien
+  - name: statistik
+    description: Auswertungen und Saldo
+
 paths:
   /healthz:
     get:
@@ -24,6 +31,220 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /buchungen:
+    get:
+      operationId: listBuchungen
+      tags: [buchungen]
+      summary: Alle Buchungen auflisten
+      parameters:
+        - name: typ
+          in: query
+          schema:
+            type: string
+            enum: [einnahme, ausgabe]
+        - name: kategorieId
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: von
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: bis
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: suche
+          in: query
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: Liste der Buchungen
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Buchung"
+    post:
+      operationId: createBuchung
+      tags: [buchungen]
+      summary: Neue Buchung erstellen
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BuchungInput"
+      responses:
+        "201":
+          description: Buchung erstellt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Buchung"
+
+  /buchungen/{id}:
+    get:
+      operationId: getBuchung
+      tags: [buchungen]
+      summary: Einzelne Buchung abrufen
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Buchung gefunden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Buchung"
+        "404":
+          description: Nicht gefunden
+    patch:
+      operationId: updateBuchung
+      tags: [buchungen]
+      summary: Buchung aktualisieren
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BuchungUpdate"
+      responses:
+        "200":
+          description: Buchung aktualisiert
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Buchung"
+    delete:
+      operationId: deleteBuchung
+      tags: [buchungen]
+      summary: Buchung löschen
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Buchung gelöscht
+
+  /kategorien:
+    get:
+      operationId: listKategorien
+      tags: [kategorien]
+      summary: Alle Kategorien auflisten
+      responses:
+        "200":
+          description: Kategorien
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Kategorie"
+    post:
+      operationId: createKategorie
+      tags: [kategorien]
+      summary: Neue Kategorie erstellen
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KategorieInput"
+      responses:
+        "201":
+          description: Kategorie erstellt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Kategorie"
+
+  /kategorien/{id}:
+    delete:
+      operationId: deleteKategorie
+      tags: [kategorien]
+      summary: Kategorie löschen
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Kategorie gelöscht
+
+  /saldo:
+    get:
+      operationId: getSaldo
+      tags: [statistik]
+      summary: Aktueller Kassenbestand
+      responses:
+        "200":
+          description: Saldo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Saldo"
+
+  /statistik:
+    get:
+      operationId: getStatistik
+      tags: [statistik]
+      summary: Monats- und Jahresauswertung
+      parameters:
+        - name: jahr
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: monat
+          in: query
+          schema:
+            type: ["integer", "null"]
+      responses:
+        "200":
+          description: Statistik
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Statistik"
+
+  /buchungen/letzte:
+    get:
+      operationId: getLetzteBuchungen
+      tags: [buchungen]
+      summary: Letzte Buchungen (für Dashboard)
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: ["integer", "null"]
+      responses:
+        "200":
+          description: Letzte Buchungen
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Buchung"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +255,158 @@ components:
       required:
         - status
 
+    Buchung:
+      type: object
+      required: [id, datum, beschreibung, betrag, typ, erstelltAm]
+      properties:
+        id:
+          type: integer
+        datum:
+          type: string
+          format: date
+        beschreibung:
+          type: string
+        betrag:
+          type: number
+        typ:
+          type: string
+          enum: [einnahme, ausgabe]
+        kategorieId:
+          type: ["integer", "null"]
+        kategorieName:
+          type: ["string", "null"]
+        kategoriefarbe:
+          type: ["string", "null"]
+        notiz:
+          type: ["string", "null"]
+        erstelltAm:
+          type: string
+          format: date-time
+
+    BuchungInput:
+      type: object
+      required: [datum, beschreibung, betrag, typ]
+      properties:
+        datum:
+          type: string
+          format: date
+        beschreibung:
+          type: string
+          minLength: 1
+        betrag:
+          type: number
+          exclusiveMinimum: 0
+        typ:
+          type: string
+          enum: [einnahme, ausgabe]
+        kategorieId:
+          type: ["integer", "null"]
+        notiz:
+          type: ["string", "null"]
+
+    BuchungUpdate:
+      type: object
+      properties:
+        datum:
+          type: string
+          format: date
+        beschreibung:
+          type: string
+          minLength: 1
+        betrag:
+          type: number
+          exclusiveMinimum: 0
+        typ:
+          type: string
+          enum: [einnahme, ausgabe]
+        kategorieId:
+          type: ["integer", "null"]
+        notiz:
+          type: ["string", "null"]
+
+    Kategorie:
+      type: object
+      required: [id, name, typ, farbe]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        typ:
+          type: string
+          enum: [einnahme, ausgabe, beide]
+        farbe:
+          type: string
+
+    KategorieInput:
+      type: object
+      required: [name, typ, farbe]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        typ:
+          type: string
+          enum: [einnahme, ausgabe, beide]
+        farbe:
+          type: string
+
+    Saldo:
+      type: object
+      required: [saldo, gesamtEinnahmen, gesamtAusgaben, anzahlBuchungen]
+      properties:
+        saldo:
+          type: number
+        gesamtEinnahmen:
+          type: number
+        gesamtAusgaben:
+          type: number
+        anzahlBuchungen:
+          type: integer
+
+    MonatsSumme:
+      type: object
+      required: [monat, einnahmen, ausgaben, saldo]
+      properties:
+        monat:
+          type: string
+        einnahmen:
+          type: number
+        ausgaben:
+          type: number
+        saldo:
+          type: number
+
+    KategorieSumme:
+      type: object
+      required: [kategorieId, kategorieName, farbe, betrag, anzahl]
+      properties:
+        kategorieId:
+          type: ["integer", "null"]
+        kategorieName:
+          type: string
+        farbe:
+          type: string
+        betrag:
+          type: number
+        anzahl:
+          type: integer
+
+    Statistik:
+      type: object
+      required: [einnahmen, ausgaben, saldo, monatsuebersicht, topKategorien]
+      properties:
+        einnahmen:
+          type: number
+        ausgaben:
+          type: number
+        saldo:
+          type: number
+        monatsuebersicht:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonatsSumme"
+        topKategorien:
+          type: array
+          items:
+            $ref: "#/components/schemas/KategorieSumme"
