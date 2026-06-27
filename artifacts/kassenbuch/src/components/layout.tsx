@@ -1,6 +1,6 @@
 import { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, Receipt, BarChart3, Tags, BookOpenText, BookMarked, ClipboardList, BookText } from "lucide-react";
+import { LayoutDashboard, Receipt, BarChart3, Tags, BookOpenText, BookMarked, ClipboardList, BookText, CloudDownload } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface LayoutProps {
@@ -18,6 +18,7 @@ export function Layout({ children }: LayoutProps) {
     { name: "Buchungskonten", href: "/buchungskonten", icon: BookMarked },
     { name: "Auswertung", href: "/auswertung", icon: ClipboardList },
     { name: "Buchungstexte", href: "/buchungstexte", icon: BookText },
+    { name: "Dropbox Import", href: "/dropbox-import", icon: CloudDownload },
   ];
 
   return (

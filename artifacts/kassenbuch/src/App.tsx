@@ -13,6 +13,7 @@ import Kategorien from "@/pages/kategorien";
 import Buchungskonten from "@/pages/buchungskonten";
 import Auswertung from "@/pages/auswertung";
 import Buchungstexte from "@/pages/buchungstexte";
+import DropboxImport from "@/pages/dropbox-import";
 
 const queryClient = new QueryClient();
 
@@ -27,6 +28,7 @@ function Router() {
         <Route path="/buchungskonten" component={Buchungskonten} />
         <Route path="/auswertung" component={Auswertung} />
         <Route path="/buchungstexte" component={Buchungstexte} />
+        <Route path="/dropbox-import" component={DropboxImport} />
         <Route component={NotFound} />
       </Switch>
     </Layout>

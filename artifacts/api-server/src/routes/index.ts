@@ -6,6 +6,7 @@ import buchungskontenRouter from "./buchungskonten";
 import buchungstexteRouter from "./buchungstexte";
 import saldoRouter from "./saldo";
 import statistikRouter from "./statistik";
+import dropboxRouter from "./dropbox";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use("/buchungskonten", buchungskontenRouter);
 router.use("/buchungstexte", buchungstexteRouter);
 router.use("/saldo", saldoRouter);
 router.use("/statistik", statistikRouter);
+router.use("/dropbox", dropboxRouter);
 
 export default router;
