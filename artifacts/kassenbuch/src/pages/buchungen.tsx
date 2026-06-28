@@ -23,6 +23,9 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+} from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -31,7 +34,7 @@ import {
   Receipt, Search, Filter, Plus, Pencil, Trash2,
   ArrowUpRight, ArrowDownRight, MessageSquare,
   Download, Printer, FileText, X, Check, Bookmark,
-  Paperclip, ExternalLink, CheckSquare, Square,
+  Paperclip, ExternalLink, CheckSquare, Square, RefreshCw,
 } from "lucide-react";
 import { exportCsv, exportPdf, printBuchungen } from "@/lib/export";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
@@ -163,6 +166,13 @@ export default function Buchungen() {
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+
+  // Bulk edit dialog
+  const [bulkEditOpen, setBulkEditOpen] = useState(false);
+  const [bulkKategorieId, setBulkKategorieId] = useState<string>("unchanged");
+  const [bulkBuchungskontoId, setBulkBuchungskontoId] = useState<string>("unchanged");
+  const [bulkTyp, setBulkTyp] = useState<string>("unchanged");
+  const [isBulkSaving, setIsBulkSaving] = useState(false);
 
   // Category quick-create popover
   const [katPopoverOpen, setKatPopoverOpen] = useState(false);
@@ -382,6 +392,40 @@ export default function Buchungen() {
       toast({ title: "Fehler", description: "Buchung konnte nicht gelöscht werden.", variant: "destructive" });
     } finally {
       setDeleteId(null);
+    }
+  };
+
+  const handleBulkEdit = async () => {
+    if (selectedIds.size === 0) return;
+    setIsBulkSaving(true);
+    try {
+      const updates: Record<string, unknown> = {};
+      if (bulkTyp !== "unchanged") updates.typ = bulkTyp;
+      if (bulkKategorieId !== "unchanged") updates.kategorieId = bulkKategorieId === "none" ? null : parseInt(bulkKategorieId);
+      if (bulkBuchungskontoId !== "unchanged") updates.buchungskontoId = bulkBuchungskontoId === "none" ? null : parseInt(bulkBuchungskontoId);
+
+      const res = await fetch(`${BASE_URL}api/buchungen/bulk`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: Array.from(selectedIds), updates }),
+      });
+      if (!res.ok) throw new Error("Fehler beim Bearbeiten");
+      const { updated } = await res.json();
+      toast({ title: `${updated} Buchung(en) aktualisiert` });
+      setBulkEditOpen(false);
+      setSelectedIds(new Set());
+      setSelectMode(false);
+      setBulkKategorieId("unchanged");
+      setBulkBuchungskontoId("unchanged");
+      setBulkTyp("unchanged");
+      // @ts-ignore
+      queryClient.invalidateQueries({ queryKey: getListBuchungenQueryKey() });
+      queryClient.invalidateQueries({ queryKey: ["/api/saldo"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/statistik"] });
+    } catch {
+      toast({ title: "Fehler beim Bearbeiten", variant: "destructive" });
+    } finally {
+      setIsBulkSaving(false);
     }
   };
 
@@ -695,9 +739,9 @@ export default function Buchungen() {
 
       {/* ── List card ── */}
       <Card className="shadow-sm border-border">
-        {/* Bulk-delete bar */}
+        {/* Bulk action bar */}
         {selectMode && (
-          <div className="px-4 py-2.5 border-b border-border bg-destructive/5 flex items-center gap-3">
+          <div className="px-4 py-2.5 border-b border-border bg-muted/30 flex items-center gap-3 flex-wrap">
             <Checkbox
               checked={!!buchungen && buchungen.length > 0 && selectedIds.size === buchungen.length}
               onCheckedChange={toggleSelectAll}
@@ -708,11 +752,26 @@ export default function Buchungen() {
             </label>
             <div className="flex-1" />
             <Button
+              variant="outline" size="sm" className="h-8"
+              disabled={selectedIds.size === 0}
+              onClick={() => {
+                setBulkKategorieId("unchanged");
+                setBulkBuchungskontoId("unchanged");
+                setBulkTyp("unchanged");
+                setBulkEditOpen(true);
+              }}
+            >
+              <Pencil className="mr-1.5 h-3.5 w-3.5" />
+              {selectedIds.size > 0 ? `${selectedIds.size} bearbeiten` : "Bearbeiten"}
+            </Button>
+            <Button
               variant="destructive" size="sm" className="h-8"
               disabled={selectedIds.size === 0 || isBulkDeleting}
               onClick={handleBulkDelete}
             >
-              {isBulkDeleting ? <><Square className="mr-1.5 h-3.5 w-3.5 animate-spin" />Löschen…</> : <><Trash2 className="mr-1.5 h-3.5 w-3.5" />{selectedIds.size > 0 ? `${selectedIds.size} löschen` : "Löschen"}</>}
+              {isBulkDeleting
+                ? <><Square className="mr-1.5 h-3.5 w-3.5 animate-spin" />Löschen…</>
+                : <><Trash2 className="mr-1.5 h-3.5 w-3.5" />{selectedIds.size > 0 ? `${selectedIds.size} löschen` : "Löschen"}</>}
             </Button>
           </div>
         )}
@@ -901,6 +960,86 @@ export default function Buchungen() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Bulk edit dialog */}
+      <Dialog open={bulkEditOpen} onOpenChange={setBulkEditOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{selectedIds.size} Buchung(en) bearbeiten</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground -mt-2">
+            Nur geänderte Felder werden überschrieben. Felder auf „Nicht ändern" lassen bleiben unverändert.
+          </p>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">Typ</label>
+              <Select value={bulkTyp} onValueChange={setBulkTyp}>
+                <SelectTrigger className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="unchanged"><span className="text-muted-foreground italic">Nicht ändern</span></SelectItem>
+                  <SelectItem value="einnahme">Einnahme</SelectItem>
+                  <SelectItem value="ausgabe">Ausgabe</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">Kategorie</label>
+              <Select value={bulkKategorieId} onValueChange={setBulkKategorieId}>
+                <SelectTrigger className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="unchanged"><span className="text-muted-foreground italic">Nicht ändern</span></SelectItem>
+                  <SelectItem value="none">Keine Kategorie</SelectItem>
+                  {kategorien?.map(k => (
+                    <SelectItem key={k.id} value={k.id.toString()}>
+                      <div className="flex items-center gap-2">
+                        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: k.farbe }} />
+                        {k.name}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">Buchungskonto</label>
+              <Select value={bulkBuchungskontoId} onValueChange={setBulkBuchungskontoId}>
+                <SelectTrigger className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="unchanged"><span className="text-muted-foreground italic">Nicht ändern</span></SelectItem>
+                  <SelectItem value="none">Kein Konto</SelectItem>
+                  {buchungskonten?.map(k => (
+                    <SelectItem key={k.id} value={k.id.toString()}>
+                      <span className="font-mono mr-2">{k.nummer}</span>{k.bezeichnung}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setBulkEditOpen(false)} disabled={isBulkSaving}>
+              Abbrechen
+            </Button>
+            <Button
+              onClick={handleBulkEdit}
+              disabled={
+                isBulkSaving ||
+                (bulkTyp === "unchanged" && bulkKategorieId === "unchanged" && bulkBuchungskontoId === "unchanged")
+              }
+            >
+              {isBulkSaving
+                ? <><RefreshCw className="mr-2 h-4 w-4 animate-spin" />Speichern…</>
+                : <><Check className="mr-2 h-4 w-4" />Übernehmen</>}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

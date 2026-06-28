@@ -73,6 +73,36 @@ router.delete("/bulk", async (req, res) => {
   res.json({ deleted: numIds.length });
 });
 
+router.patch("/bulk", async (req, res) => {
+  const { ids, updates } = req.body as {
+    ids: unknown;
+    updates: {
+      kategorieId?: number | null;
+      buchungskontoId?: number | null;
+      typ?: "einnahme" | "ausgabe";
+    };
+  };
+  if (!Array.isArray(ids) || ids.length === 0) {
+    res.status(400).json({ error: "ids erforderlich" });
+    return;
+  }
+  const numIds = (ids as unknown[]).map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  if (numIds.length === 0) {
+    res.status(400).json({ error: "Keine gültigen IDs" });
+    return;
+  }
+  const patch: Record<string, unknown> = {};
+  if (updates?.kategorieId !== undefined) patch.kategorieId = updates.kategorieId;
+  if (updates?.buchungskontoId !== undefined) patch.buchungskontoId = updates.buchungskontoId;
+  if (updates?.typ !== undefined) patch.typ = updates.typ;
+  if (Object.keys(patch).length === 0) {
+    res.status(400).json({ error: "Keine Felder zum Aktualisieren" });
+    return;
+  }
+  await db.update(buchungenTable).set(patch).where(inArray(buchungenTable.id, numIds));
+  res.json({ updated: numIds.length });
+});
+
 router.get("/letzte", async (req, res) => {
   const query = GetLetzteBuchungenQueryParams.parse(req.query);
   const limit = query.limit ?? 10;
