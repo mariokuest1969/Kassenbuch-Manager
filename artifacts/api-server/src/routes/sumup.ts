@@ -96,6 +96,35 @@ router.get("/transactions", async (req, res) => {
   }
 });
 
+// GET /sumup/status — test connection and return merchant info
+router.get("/status", async (req, res) => {
+  try {
+    const resp = await sumupFetch("/me");
+    if (!resp.ok) {
+      res.json({ ok: false, error: `HTTP ${resp.status}` });
+      return;
+    }
+    const data = await resp.json() as {
+      account?: { username?: string };
+      personal_profile?: { first_name?: string; last_name?: string };
+      merchant_profile?: { merchant_code?: string };
+    };
+    res.json({
+      ok: true,
+      email: data.account?.username ?? null,
+      name: [data.personal_profile?.first_name, data.personal_profile?.last_name].filter(Boolean).join(" ") || null,
+      merchantCode: data.merchant_profile?.merchant_code ?? null,
+    });
+  } catch (err: any) {
+    if (err?.name === "AbortError") {
+      res.json({ ok: false, error: "Timeout — SumUp antwortet nicht" });
+    } else {
+      req.log.error({ err }, "SumUp status error");
+      res.json({ ok: false, error: "Verbindungsfehler" });
+    }
+  }
+});
+
 // POST /sumup/import — import selected daily totals as Buchungen
 router.post("/import", async (req, res) => {
   const { tage, kategorieId, buchungskontoId, importBatch } = req.body as {

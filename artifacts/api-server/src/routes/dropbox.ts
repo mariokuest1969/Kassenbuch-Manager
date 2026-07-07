@@ -120,6 +120,33 @@ router.post("/import", async (req, res) => {
   }
 });
 
+// GET /dropbox/status — test Dropbox connection
+router.get("/status", async (req, res) => {
+  try {
+    const connectors = new ReplitConnectors();
+    const response = await connectors.proxy("dropbox", "/2/users/get_current_account", {
+      method: "POST",
+      headers: { "Content-Type": "" },
+    });
+    if (!response.ok) {
+      res.json({ ok: false, error: `HTTP ${response.status}` });
+      return;
+    }
+    const data = await response.json() as {
+      name?: { display_name?: string };
+      email?: string;
+    };
+    res.json({
+      ok: true,
+      name: data.name?.display_name ?? null,
+      email: data.email ?? null,
+    });
+  } catch (err) {
+    req.log.error({ err }, "Dropbox status error");
+    res.json({ ok: false, error: "Verbindungsfehler" });
+  }
+});
+
 // List Dropbox folder
 router.post("/list-folder", async (req, res) => {
   const path: unknown = req.body?.path;
