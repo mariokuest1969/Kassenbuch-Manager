@@ -1,35 +1,32 @@
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import { useListKategorien, getListKategorienQueryKey, useListBuchungskonten, getListBuchungskontenQueryKey } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useState, useRef } from "react";
+import {
+  useListKategorien, getListKategorienQueryKey,
+  useListBuchungskonten, getListBuchungskontenQueryKey,
+} from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { CloudDownload, FolderOpen, FileText, Check, AlertCircle, RefreshCw, Undo2, Trash2 } from "lucide-react";
-import { cn, formatCurrency } from "@/lib/utils";
+import {
+  CloudDownload, FolderOpen, FileText, AlertCircle, RefreshCw,
+  Undo2, Trash2, CheckSquare, Square, Loader2, CheckCircle2, XCircle,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useQueryClient } from "@tanstack/react-query";
 
 const BASE = import.meta.env.BASE_URL ?? "/";
 
-// Parse rocInvoiceItem_LakeHouse_0035_260604_224729
-// Segments: [0]=rocInvoiceItem [1]=Location [2]=ZNr [3]=YYMMDD [4]=Time
 function parseFilename(name: string): { datum: string; zNr: string } {
   const base = name.replace(/\.txt$/i, "");
   const parts = base.split("_");
-  // Z-Nummer is the 3rd segment (index 2), YYMMDD is 4th (index 3)
   const zNr = parts[2] ?? "";
   const yymmdd = parts[3] ?? "";
   let datum = new Date().toISOString().split("T")[0];
   if (/^\d{6}$/.test(yymmdd)) {
-    const yy = yymmdd.slice(0, 2);
-    const mm = yymmdd.slice(2, 4);
-    const dd = yymmdd.slice(4, 6);
-    datum = `20${yy}-${mm}-${dd}`;
+    datum = `20${yymmdd.slice(0, 2)}-${yymmdd.slice(2, 4)}-${yymmdd.slice(4, 6)}`;
   }
   return { datum, zNr };
 }
@@ -45,75 +42,48 @@ async function apiPost(path: string, body: unknown) {
   return json;
 }
 
-interface PreviewData {
-  titel: string;
-  brutto: number;
-  barbestand: number;
-  anzahlBelege: number;
-  anzahlGaeste: number;
-}
-
-interface DropboxFile {
-  name: string;
-  path: string;
-}
-
-const importSchema = z.object({
-  datum: z.string().min(1, "Datum erforderlich"),
-  beschreibung: z.string().min(1, "Beschreibung erforderlich"),
-  betrag: z.coerce.number().positive("Betrag muss größer als 0 sein"),
-  typ: z.enum(["einnahme", "ausgabe"]),
-  kategorieId: z.number().nullable().optional(),
-  buchungskontoId: z.number().nullable().optional(),
-  notiz: z.string().optional(),
-});
-type ImportFormValues = z.infer<typeof importSchema>;
+interface DropboxFile { name: string; path: string; }
+type FileStatus = "idle" | "loading" | "done" | "error";
+interface FileState { file: DropboxFile; selected: boolean; status: FileStatus; error?: string; }
 
 export default function DropboxImport() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
   const [dropboxPath, setDropboxPath] = useState("");
-  const [folderFiles, setFolderFiles] = useState<DropboxFile[] | null>(null);
   const [loadingFolder, setLoadingFolder] = useState(false);
-  const [preview, setPreview] = useState<PreviewData | null>(null);
-  const [selectedFile, setSelectedFile] = useState<string | null>(null);
-  const [loadingPreview, setLoadingPreview] = useState(false);
+  const [files, setFiles] = useState<FileState[] | null>(null);
+
+  // Batch import settings
+  const [typ, setTyp] = useState<"einnahme" | "ausgabe">("einnahme");
+  const [kategorieId, setKategorieId] = useState<number | null>(null);
+  const [buchungskontoId, setBuchungskontoId] = useState<number | null>(null);
+
   const [importing, setImporting] = useState(false);
-  const [imported, setImported] = useState(false);
   const [lastImportBatch, setLastImportBatch] = useState<string | null>(null);
   const [undoing, setUndoing] = useState(false);
+  const abortRef = useRef(false);
 
   const { data: kategorien } = useListKategorien({ query: { queryKey: getListKategorienQueryKey() } });
   const { data: buchungskonten } = useListBuchungskonten({ query: { queryKey: getListBuchungskontenQueryKey() } });
 
-  const form = useForm<ImportFormValues>({
-    resolver: zodResolver(importSchema),
-    defaultValues: {
-      datum: new Date().toISOString().split("T")[0],
-      beschreibung: "",
-      betrag: 0,
-      typ: "einnahme",
-      kategorieId: null,
-      buchungskontoId: null,
-      notiz: "",
-    },
-  });
+  const relevantKategorien = kategorien?.filter(k => k.typ === typ || k.typ === "beide") ?? [];
 
-  const typWatch = form.watch("typ");
-  const relevantKategorien = kategorien?.filter(k => k.typ === typWatch || k.typ === "beide") || [];
+  const selectedFiles = files?.filter(f => f.selected) ?? [];
+  const allSelected = !!files?.length && files.every(f => f.selected);
+  const someSelected = selectedFiles.length > 0;
+  const doneCount = files?.filter(f => f.status === "done").length ?? 0;
+  const errorCount = files?.filter(f => f.status === "error").length ?? 0;
 
   const handleListFolder = async () => {
-    const path = dropboxPath.trim() || "";
+    const path = dropboxPath.trim();
     setLoadingFolder(true);
-    setFolderFiles(null);
-    setPreview(null);
-    setSelectedFile(null);
-    setImported(false);
+    setFiles(null);
+    setLastImportBatch(null);
     try {
       const data = await apiPost("/list-folder", { path });
-      setFolderFiles(data.files);
-      if (data.files.length === 0) {
+      setFiles((data.files as DropboxFile[]).map(f => ({ file: f, selected: false, status: "idle" })));
+      if (!data.files.length) {
         toast({ title: "Keine TXT-Dateien gefunden", description: "Im angegebenen Ordner liegen keine .txt-Dateien." });
       }
     } catch (err: any) {
@@ -123,45 +93,69 @@ export default function DropboxImport() {
     }
   };
 
-  const handleSelectFile = async (filePath: string, fileName: string) => {
-    setSelectedFile(filePath);
-    setLoadingPreview(true);
-    setPreview(null);
-    setImported(false);
-    try {
-      const { datum, zNr } = parseFilename(fileName);
-      const data = await apiPost("/preview", { path: filePath });
-      setPreview(data.preview);
-      const zLabel = zNr ? ` Z${zNr}` : "";
-      form.reset({
-        datum,
-        beschreibung: `Tagesabschluss${zLabel}`.trim(),
-        betrag: data.preview.brutto,
-        typ: "einnahme",
-        kategorieId: null,
-        buchungskontoId: null,
-        notiz: `Z${zNr} | Belege: ${data.preview.anzahlBelege} | Gäste: ${data.preview.anzahlGaeste}`,
-      });
-    } catch (err: any) {
-      toast({ title: "Fehler beim Lesen der Datei", description: err.message, variant: "destructive" });
-    } finally {
-      setLoadingPreview(false);
-    }
+  const toggleFile = (path: string) => {
+    setFiles(prev => prev?.map(f => f.file.path === path ? { ...f, selected: !f.selected } : f) ?? null);
   };
 
-  const onSubmit = async (data: ImportFormValues) => {
-    if (!selectedFile) return;
+  const toggleAll = () => {
+    setFiles(prev => prev?.map(f => ({ ...f, selected: !allSelected })) ?? null);
+  };
+
+  const setFileStatus = (path: string, status: FileStatus, error?: string) => {
+    setFiles(prev => prev?.map(f => f.file.path === path ? { ...f, status, error } : f) ?? null);
+  };
+
+  const handleImport = async () => {
+    if (!someSelected) return;
     setImporting(true);
+    abortRef.current = false;
     const batch = crypto.randomUUID();
-    try {
-      await apiPost("/import", { ...data, path: selectedFile, importBatch: batch });
-      setImported(true);
-      setLastImportBatch(batch);
-      toast({ title: "Import erfolgreich", description: `„${data.beschreibung}" wurde als Buchung gespeichert.` });
-    } catch (err: any) {
-      toast({ title: "Import fehlgeschlagen", description: err.message, variant: "destructive" });
-    } finally {
-      setImporting(false);
+
+    let successCount = 0;
+    let failCount = 0;
+
+    for (const fs of selectedFiles) {
+      if (abortRef.current) break;
+      setFileStatus(fs.file.path, "loading");
+      try {
+        const { datum, zNr } = parseFilename(fs.file.name);
+        const preview = await apiPost("/preview", { path: fs.file.path });
+        const brutto: number = preview.preview.brutto;
+        const anzahlBelege: number = preview.preview.anzahlBelege;
+        const anzahlGaeste: number = preview.preview.anzahlGaeste;
+        const zLabel = zNr ? ` Z${zNr}` : "";
+        const beschreibung = `Tagesabschluss${zLabel}`.trim();
+        const notiz = `Z${zNr} | Belege: ${anzahlBelege} | Gäste: ${anzahlGaeste}`;
+
+        await apiPost("/import", {
+          datum,
+          beschreibung,
+          betrag: brutto,
+          typ,
+          kategorieId: kategorieId ?? null,
+          buchungskontoId: buchungskontoId ?? null,
+          notiz,
+          importBatch: batch,
+        });
+        setFileStatus(fs.file.path, "done");
+        successCount++;
+      } catch (err: any) {
+        setFileStatus(fs.file.path, "error", err.message);
+        failCount++;
+      }
+    }
+
+    setLastImportBatch(batch);
+    setImporting(false);
+
+    if (successCount > 0) {
+      queryClient.invalidateQueries();
+      toast({
+        title: `${successCount} Datei${successCount !== 1 ? "en" : ""} importiert`,
+        description: failCount > 0 ? `${failCount} fehlgeschlagen.` : undefined,
+      });
+    } else if (failCount > 0) {
+      toast({ title: "Import fehlgeschlagen", description: `${failCount} Fehler.`, variant: "destructive" });
     }
   };
 
@@ -172,7 +166,8 @@ export default function DropboxImport() {
       const res = await fetch(`${BASE}api/buchungen/batch/${lastImportBatch}`, { method: "DELETE" });
       const json = await res.json();
       setLastImportBatch(null);
-      setImported(false);
+      // Reset done/error statuses back to idle for re-import
+      setFiles(prev => prev?.map(f => ({ ...f, status: "idle" })) ?? null);
       toast({ title: "Import rückgängig gemacht", description: `${json.deleted} Buchung(en) gelöscht.` });
     } catch (err: any) {
       toast({ title: "Fehler beim Rückgängig machen", description: err.message, variant: "destructive" });
@@ -185,12 +180,10 @@ export default function DropboxImport() {
     <div className="space-y-4 pb-20 md:pb-0">
       <div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Dropbox Import</h1>
-        <p className="text-muted-foreground mt-1">
-          Tagesabschlüsse aus roc.Kasse direkt aus Dropbox importieren.
-        </p>
+        <p className="text-muted-foreground mt-1">Tagesabschlüsse aus roc.Kasse direkt aus Dropbox importieren.</p>
       </div>
 
-      {/* Step 1: Folder path */}
+      {/* Step 1: Folder */}
       <Card className="shadow-sm border-border border-l-4 border-l-primary">
         <CardContent className="p-4">
           <p className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
@@ -199,14 +192,16 @@ export default function DropboxImport() {
           </p>
           <div className="flex gap-2">
             <Input
-              placeholder="/Kassensystem (leer = Root)"
+              placeholder="/Kassensystem/Abschlüsse (leer = Root)"
               className="h-9"
               value={dropboxPath}
               onChange={(e) => setDropboxPath(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") handleListFolder(); }}
             />
-            <Button type="button" size="sm" className="h-9 shrink-0" onClick={handleListFolder} disabled={loadingFolder}>
-              {loadingFolder ? <RefreshCw className="h-4 w-4 animate-spin" /> : <><FolderOpen className="mr-2 h-4 w-4" />Öffnen</>}
+            <Button type="button" size="sm" className="h-9 shrink-0" onClick={handleListFolder} disabled={loadingFolder || importing}>
+              {loadingFolder
+                ? <RefreshCw className="h-4 w-4 animate-spin" />
+                : <><FolderOpen className="mr-2 h-4 w-4" />Öffnen</>}
             </Button>
           </div>
           <p className="text-xs text-muted-foreground mt-2">
@@ -215,205 +210,188 @@ export default function DropboxImport() {
         </CardContent>
       </Card>
 
-      {/* Step 2: File list */}
-      {folderFiles !== null && (
+      {/* Step 2: File list with multi-select */}
+      {files !== null && (
         <Card className="shadow-sm border-border">
-          <CardContent className="p-4">
-            <p className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
-              <FileText className="h-4 w-4 text-primary" />
-              Schritt 2: Datei auswählen
-            </p>
-            {folderFiles.length === 0 ? (
+          <CardContent className="p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <FileText className="h-4 w-4 text-primary" />
+                Schritt 2: Dateien auswählen
+              </p>
+              {files.length > 0 && (
+                <button
+                  type="button"
+                  onClick={toggleAll}
+                  disabled={importing}
+                  className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  {allSelected
+                    ? <CheckSquare className="h-4 w-4 text-primary" />
+                    : <Square className="h-4 w-4" />}
+                  {allSelected ? "Alle abwählen" : "Alle auswählen"}
+                </button>
+              )}
+            </div>
+
+            {files.length === 0 ? (
               <div className="flex items-center gap-2 text-sm text-muted-foreground py-4">
                 <AlertCircle className="h-4 w-4" />
                 Keine TXT-Dateien in diesem Ordner gefunden.
               </div>
             ) : (
               <div className="divide-y divide-border rounded-md border border-border overflow-hidden">
-                {folderFiles.map((f) => (
-                  <button
-                    key={f.path}
-                    type="button"
-                    onClick={() => handleSelectFile(f.path, f.name)}
+                {files.map((fs) => (
+                  <div
+                    key={fs.file.path}
                     className={cn(
-                      "w-full flex items-center gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-muted/50",
-                      selectedFile === f.path && "bg-primary/5 font-medium"
+                      "flex items-center gap-3 px-4 py-2.5 transition-colors",
+                      fs.selected && fs.status === "idle" && "bg-primary/5",
+                      fs.status === "done" && "bg-green-50",
+                      fs.status === "error" && "bg-red-50",
+                      fs.status === "loading" && "bg-muted/40",
                     )}
                   >
-                    <FileText className={cn("h-4 w-4 shrink-0", selectedFile === f.path ? "text-primary" : "text-muted-foreground")} />
-                    <span className="flex-1">{f.name}</span>
-                    {selectedFile === f.path && <Check className="h-4 w-4 text-primary shrink-0" />}
-                  </button>
+                    <Checkbox
+                      checked={fs.selected}
+                      onCheckedChange={() => toggleFile(fs.file.path)}
+                      disabled={importing || fs.status === "done"}
+                      className="shrink-0"
+                    />
+                    <FileText className={cn(
+                      "h-4 w-4 shrink-0",
+                      fs.status === "done" ? "text-green-600" :
+                      fs.status === "error" ? "text-red-500" :
+                      fs.selected ? "text-primary" : "text-muted-foreground"
+                    )} />
+                    <span className={cn(
+                      "flex-1 text-sm truncate",
+                      fs.status === "done" && "text-green-800",
+                      fs.status === "error" && "text-red-700",
+                    )}>
+                      {fs.file.name}
+                    </span>
+                    {/* Status indicator */}
+                    {fs.status === "loading" && <Loader2 className="h-4 w-4 text-primary animate-spin shrink-0" />}
+                    {fs.status === "done" && <CheckCircle2 className="h-4 w-4 text-green-600 shrink-0" />}
+                    {fs.status === "error" && (
+                      <span className="flex items-center gap-1 text-xs text-red-600 shrink-0">
+                        <XCircle className="h-4 w-4" />
+                        {fs.error ?? "Fehler"}
+                      </span>
+                    )}
+                  </div>
                 ))}
               </div>
+            )}
+
+            {/* Selection summary */}
+            {someSelected && (
+              <p className="text-xs text-muted-foreground">
+                {selectedFiles.length} von {files.length} Datei{files.length !== 1 ? "en" : ""} ausgewählt
+                {doneCount > 0 && <span className="text-green-700 ml-2">· {doneCount} importiert</span>}
+                {errorCount > 0 && <span className="text-red-600 ml-2">· {errorCount} Fehler</span>}
+              </p>
             )}
           </CardContent>
         </Card>
       )}
 
-      {/* Step 3: Preview + form */}
-      {loadingPreview && (
-        <Card className="shadow-sm border-border">
-          <CardContent className="p-4 space-y-3">
-            <Skeleton className="h-4 w-48" />
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-16" />)}
+      {/* Step 3: Batch settings + import */}
+      {someSelected && (
+        <Card className="shadow-sm border-border border-l-4 border-l-primary">
+          <CardContent className="p-4 space-y-4">
+            <p className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <CloudDownload className="h-4 w-4 text-primary" />
+              Schritt 3: Einstellungen &amp; Import
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* Typ */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-foreground">Typ</label>
+                <Select value={typ} onValueChange={(v) => { setTyp(v as "einnahme" | "ausgabe"); setKategorieId(null); }}>
+                  <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="einnahme">Einnahme</SelectItem>
+                    <SelectItem value="ausgabe">Ausgabe</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Kategorie */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-foreground">Kategorie</label>
+                <Select
+                  value={kategorieId?.toString() ?? "none"}
+                  onValueChange={(v) => setKategorieId(v === "none" ? null : parseInt(v))}
+                >
+                  <SelectTrigger className="h-9"><SelectValue placeholder="Keine" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Keine Kategorie</SelectItem>
+                    {relevantKategorien.map(k => (
+                      <SelectItem key={k.id} value={k.id.toString()}>
+                        <div className="flex items-center gap-2">
+                          <div className="w-2 h-2 rounded-full" style={{ backgroundColor: k.farbe }} />
+                          {k.name}
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Buchungskonto */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-foreground">Buchungskonto</label>
+                <Select
+                  value={buchungskontoId?.toString() ?? "none"}
+                  onValueChange={(v) => setBuchungskontoId(v === "none" ? null : parseInt(v))}
+                >
+                  <SelectTrigger className="h-9"><SelectValue placeholder="Keines" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Kein Konto</SelectItem>
+                    {buchungskonten?.map(k => (
+                      <SelectItem key={k.id} value={k.id.toString()}>
+                        <span className="font-mono mr-2">{k.nummer}</span>{k.bezeichnung}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <p className="text-xs text-muted-foreground">
+              Datum und Beschreibung werden automatisch aus dem Dateinamen ermittelt. Die Einstellungen oben gelten für alle ausgewählten Dateien.
+            </p>
+
+            <div className="flex items-center gap-3 flex-wrap">
+              <Button
+                onClick={handleImport}
+                disabled={importing || !someSelected}
+                className="h-9"
+              >
+                {importing
+                  ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Importiere…</>
+                  : <><CloudDownload className="mr-2 h-4 w-4" />{selectedFiles.filter(f => f.status !== "done").length} Datei{selectedFiles.filter(f => f.status !== "done").length !== 1 ? "en" : ""} importieren</>}
+              </Button>
+
+              {lastImportBatch && !importing && (
+                <div className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-1.5">
+                  <Trash2 className="h-3.5 w-3.5 text-destructive shrink-0" />
+                  <span className="text-xs text-destructive">Letzten Import rückgängig machen?</span>
+                  <Button
+                    type="button" variant="destructive" size="sm" className="h-7 text-xs"
+                    disabled={undoing}
+                    onClick={handleUndo}
+                  >
+                    {undoing ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <><Undo2 className="h-3.5 w-3.5 mr-1" />Rückgängig</>}
+                  </Button>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
-      )}
-
-      {preview && !loadingPreview && (
-        <>
-          {/* Preview summary cards */}
-          <Card className="shadow-sm border-border">
-            <CardContent className="p-4">
-              <p className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
-                <CloudDownload className="h-4 w-4 text-primary" />
-                Vorschau: {preview.titel || "roc.Kasse Abschluss"}
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="rounded-lg border border-border p-3 bg-muted/30">
-                  <p className="text-xs text-muted-foreground">Brutto-Umsatz</p>
-                  <p className="text-lg font-bold text-foreground mt-0.5">{formatCurrency(preview.brutto)}</p>
-                </div>
-                <div className="rounded-lg border border-border p-3 bg-muted/30">
-                  <p className="text-xs text-muted-foreground">Barbestand</p>
-                  <p className="text-lg font-bold text-foreground mt-0.5">{formatCurrency(preview.barbestand)}</p>
-                </div>
-                <div className="rounded-lg border border-border p-3 bg-muted/30">
-                  <p className="text-xs text-muted-foreground">Belege</p>
-                  <p className="text-lg font-bold text-foreground mt-0.5">{preview.anzahlBelege}</p>
-                </div>
-                <div className="rounded-lg border border-border p-3 bg-muted/30">
-                  <p className="text-xs text-muted-foreground">Gäste</p>
-                  <p className="text-lg font-bold text-foreground mt-0.5">{preview.anzahlGaeste}</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Step 3: import form */}
-          <Card className="shadow-sm border-border border-l-4 border-l-primary">
-            <CardContent className="p-4">
-              <p className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-                <Check className="h-4 w-4 text-primary" />
-                Schritt 3: Als Buchung speichern
-              </p>
-              {imported ? (
-                <div className="space-y-3">
-                  <div className="flex items-center gap-3 text-sm text-primary font-medium">
-                    <Check className="h-5 w-5 shrink-0" />
-                    Erfolgreich importiert! Sie können eine weitere Datei aus der Liste auswählen.
-                  </div>
-                  {lastImportBatch && (
-                    <div className="flex items-center gap-3 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2">
-                      <Trash2 className="h-4 w-4 text-destructive shrink-0" />
-                      <span className="text-sm text-destructive flex-1">Fehler beim Import? Letzten Import rückgängig machen.</span>
-                      <Button
-                        type="button" variant="destructive" size="sm" className="h-7 text-xs"
-                        disabled={undoing}
-                        onClick={handleUndo}
-                      >
-                        {undoing ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <><Undo2 className="h-3.5 w-3.5 mr-1" />Rückgängig</>}
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <Form {...form}>
-                  <form onSubmit={form.handleSubmit(onSubmit)}>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
-                      <FormField control={form.control} name="typ" render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">Typ</FormLabel>
-                          <Select onValueChange={field.onChange} value={field.value}>
-                            <FormControl><SelectTrigger className="h-9"><SelectValue /></SelectTrigger></FormControl>
-                            <SelectContent>
-                              <SelectItem value="einnahme">Einnahme</SelectItem>
-                              <SelectItem value="ausgabe">Ausgabe</SelectItem>
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )} />
-                      <FormField control={form.control} name="datum" render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">Datum</FormLabel>
-                          <FormControl><Input type="date" className="h-9" {...field} /></FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )} />
-                      <FormField control={form.control} name="betrag" render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">Betrag (€)</FormLabel>
-                          <FormControl><Input type="number" step="0.01" min="0.01" className="h-9" {...field} /></FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )} />
-                      <FormField control={form.control} name="beschreibung" render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">Beschreibung</FormLabel>
-                          <FormControl><Input className="h-9" {...field} /></FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )} />
-                    </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
-                      <FormField control={form.control} name="kategorieId" render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">Kategorie</FormLabel>
-                          <Select onValueChange={(v) => field.onChange(v === "none" ? null : parseInt(v))} value={field.value?.toString() || "none"}>
-                            <FormControl><SelectTrigger className="h-9"><SelectValue placeholder="Keine" /></SelectTrigger></FormControl>
-                            <SelectContent>
-                              <SelectItem value="none">Keine Kategorie</SelectItem>
-                              {relevantKategorien.map(k => (
-                                <SelectItem key={k.id} value={k.id.toString()}>
-                                  <div className="flex items-center gap-2">
-                                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor: k.farbe }} />
-                                    {k.name}
-                                  </div>
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )} />
-                      <FormField control={form.control} name="buchungskontoId" render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">Buchungskonto</FormLabel>
-                          <Select onValueChange={(v) => field.onChange(v === "none" ? null : parseInt(v))} value={field.value?.toString() ?? "none"}>
-                            <FormControl><SelectTrigger className="h-9"><SelectValue placeholder="Keines" /></SelectTrigger></FormControl>
-                            <SelectContent>
-                              <SelectItem value="none">Kein Konto</SelectItem>
-                              {buchungskonten?.map(k => (
-                                <SelectItem key={k.id} value={k.id.toString()}>
-                                  <span className="font-mono mr-2">{k.nummer}</span>{k.bezeichnung}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )} />
-                      <FormField control={form.control} name="notiz" render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">Notiz</FormLabel>
-                          <FormControl><Input className="h-9" {...field} value={field.value || ""} /></FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )} />
-                      <Button type="submit" size="sm" disabled={importing} className="h-9">
-                        {importing ? <><RefreshCw className="mr-2 h-4 w-4 animate-spin" />Importieren...</> : <><CloudDownload className="mr-2 h-4 w-4" />Importieren</>}
-                      </Button>
-                    </div>
-                  </form>
-                </Form>
-              )}
-            </CardContent>
-          </Card>
-        </>
       )}
     </div>
   );
