@@ -260,6 +260,29 @@ paths:
                 $ref: "#/components/schemas/Kategorie"
 
   /kategorien/{id}:
+    patch:
+      operationId: updateKategorie
+      tags: [kategorien]
+      summary: Kategorie bearbeiten
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KategorieInput"
+      responses:
+        "200":
+          description: Kategorie aktualisiert
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Kategorie"
     delete:
       operationId: deleteKategorie
       tags: [kategorien]
@@ -307,6 +330,29 @@ paths:
                 $ref: "#/components/schemas/Buchungskonto"
 
   /buchungskonten/{id}:
+    patch:
+      operationId: updateBuchungskonto
+      tags: [buchungskonten]
+      summary: Buchungskonto bearbeiten
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BuchungskontoInput"
+      responses:
+        "200":
+          description: Buchungskonto aktualisiert
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Buchungskonto"
     delete:
       operationId: deleteBuchungskonto
       tags: [buchungskonten]

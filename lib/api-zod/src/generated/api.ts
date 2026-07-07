@@ -250,6 +250,30 @@ export const CreateKategorieResponse = zod.object({
 
 
 /**
+ * @summary Kategorie bearbeiten
+ */
+export const UpdateKategorieParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+
+
+export const UpdateKategorieBody = zod.object({
+  "name": zod.string().min(1),
+  "typ": zod.enum(['einnahme', 'ausgabe', 'beide']),
+  "farbe": zod.string()
+})
+
+export const UpdateKategorieResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "typ": zod.enum(['einnahme', 'ausgabe', 'beide']),
+  "farbe": zod.string()
+})
+
+
+/**
  * @summary Kategorie löschen
  */
 export const DeleteKategorieParams = zod.object({
@@ -283,6 +307,29 @@ export const CreateBuchungskontoBody = zod.object({
 })
 
 export const CreateBuchungskontoResponse = zod.object({
+  "id": zod.number(),
+  "nummer": zod.string(),
+  "bezeichnung": zod.string()
+})
+
+
+/**
+ * @summary Buchungskonto bearbeiten
+ */
+export const UpdateBuchungskontoParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+
+
+
+export const UpdateBuchungskontoBody = zod.object({
+  "nummer": zod.string().min(1),
+  "bezeichnung": zod.string().min(1)
+})
+
+export const UpdateBuchungskontoResponse = zod.object({
   "id": zod.number(),
   "nummer": zod.string(),
   "bezeichnung": zod.string()

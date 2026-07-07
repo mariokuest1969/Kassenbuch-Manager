@@ -882,6 +882,77 @@ export const useCreateKategorie = <TError = ErrorType<unknown>,
       return useMutation(getCreateKategorieMutationOptions(options));
     }
 
+export const getUpdateKategorieUrl = (id: number,) => {
+
+
+
+
+  return `/api/kategorien/${id}`
+}
+
+/**
+ * @summary Kategorie bearbeiten
+ */
+export const updateKategorie = async (id: number,
+    kategorieInput: KategorieInput, options?: RequestInit): Promise<Kategorie> => {
+
+  return customFetch<Kategorie>(getUpdateKategorieUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(kategorieInput)
+  }
+);}
+
+
+
+
+export const getUpdateKategorieMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateKategorie>>, TError,{id: number;data: BodyType<KategorieInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateKategorie>>, TError,{id: number;data: BodyType<KategorieInput>}, TContext> => {
+
+const mutationKey = ['updateKategorie'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateKategorie>>, {id: number;data: BodyType<KategorieInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateKategorie(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateKategorieMutationResult = NonNullable<Awaited<ReturnType<typeof updateKategorie>>>
+    export type UpdateKategorieMutationBody = BodyType<KategorieInput>
+    export type UpdateKategorieMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Kategorie bearbeiten
+ */
+export const useUpdateKategorie = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateKategorie>>, TError,{id: number;data: BodyType<KategorieInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateKategorie>>,
+        TError,
+        {id: number;data: BodyType<KategorieInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateKategorieMutationOptions(options));
+    }
+
 export const getDeleteKategorieUrl = (id: number,) => {
 
 
@@ -1097,6 +1168,77 @@ export const useCreateBuchungskonto = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getCreateBuchungskontoMutationOptions(options));
+    }
+
+export const getUpdateBuchungskontoUrl = (id: number,) => {
+
+
+
+
+  return `/api/buchungskonten/${id}`
+}
+
+/**
+ * @summary Buchungskonto bearbeiten
+ */
+export const updateBuchungskonto = async (id: number,
+    buchungskontoInput: BuchungskontoInput, options?: RequestInit): Promise<Buchungskonto> => {
+
+  return customFetch<Buchungskonto>(getUpdateBuchungskontoUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(buchungskontoInput)
+  }
+);}
+
+
+
+
+export const getUpdateBuchungskontoMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBuchungskonto>>, TError,{id: number;data: BodyType<BuchungskontoInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateBuchungskonto>>, TError,{id: number;data: BodyType<BuchungskontoInput>}, TContext> => {
+
+const mutationKey = ['updateBuchungskonto'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateBuchungskonto>>, {id: number;data: BodyType<BuchungskontoInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateBuchungskonto(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateBuchungskontoMutationResult = NonNullable<Awaited<ReturnType<typeof updateBuchungskonto>>>
+    export type UpdateBuchungskontoMutationBody = BodyType<BuchungskontoInput>
+    export type UpdateBuchungskontoMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Buchungskonto bearbeiten
+ */
+export const useUpdateBuchungskonto = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBuchungskonto>>, TError,{id: number;data: BodyType<BuchungskontoInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateBuchungskonto>>,
+        TError,
+        {id: number;data: BodyType<BuchungskontoInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateBuchungskontoMutationOptions(options));
     }
 
 export const getDeleteBuchungskontoUrl = (id: number,) => {
