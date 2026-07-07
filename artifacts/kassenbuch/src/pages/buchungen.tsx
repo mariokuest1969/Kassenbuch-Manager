@@ -242,6 +242,20 @@ export default function Buchungen() {
     ];
   }, [buchungstexte, buchungen]);
 
+  // Running balance per buchung ID (oldest→newest, then mapped back)
+  const laufenderSaldo = useMemo(() => {
+    if (!buchungen?.length) return new Map<number, number>();
+    // API returns newest-first → reverse to go oldest-first
+    const chronological = [...buchungen].reverse();
+    const map = new Map<number, number>();
+    let saldo = 0;
+    for (const b of chronological) {
+      saldo += b.typ === "einnahme" ? Number(b.betrag) : -Number(b.betrag);
+      map.set(b.id, saldo);
+    }
+    return map;
+  }, [buchungen]);
+
   // Lookup map: description → most-recently-used {typ, kategorieId, buchungskontoId}
   // buchungen are sorted newest-first from the API, so first hit = most recent
   const beschreibungLookup = useMemo(() => {
@@ -900,6 +914,18 @@ export default function Buchungen() {
                     )}>
                       {isEinnahme ? "+" : "-"}{formatCurrency(buchung.betrag)}
                     </span>
+                    {(() => {
+                      const s = laufenderSaldo.get(buchung.id);
+                      if (s === undefined) return null;
+                      return (
+                        <span className={cn(
+                          "text-xs whitespace-nowrap shrink-0 w-24 text-right font-mono border-l border-border pl-3",
+                          s >= 0 ? "text-[#16a34a]" : "text-[#dc2626]"
+                        )}>
+                          {formatCurrency(s)}
+                        </span>
+                      );
+                    })()}
                     {!selectMode && (
                       <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
                         <Button
