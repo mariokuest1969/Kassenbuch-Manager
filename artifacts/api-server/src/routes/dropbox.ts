@@ -43,21 +43,34 @@ router.post("/preview", async (req, res) => {
 
   try {
     const connectors = new ReplitConnectors();
-    const response = await connectors.proxy("dropbox", "/2/files/download", {
+
+    // Step 1: get a temporary download link (avoids content.dropboxapi.com routing issue)
+    const linkResp = await connectors.proxy("dropbox", "/2/files/get_temporary_link", {
       method: "POST",
-      headers: {
-        "Dropbox-API-Arg": JSON.stringify({ path }),
-        "Content-Type": "",
-      },
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path }),
     });
 
-    if (!response.ok) {
-      const errText = await response.text();
+    if (!linkResp.ok) {
+      const errText = await linkResp.text();
       res.status(502).json({ error: `Dropbox-Fehler: ${errText}` });
       return;
     }
 
-    const fileText = await response.text();
+    const linkData = await linkResp.json() as { link: string };
+    if (!linkData.link) {
+      res.status(502).json({ error: "Kein Download-Link erhalten" });
+      return;
+    }
+
+    // Step 2: fetch the actual file from the temporary link directly
+    const fileResp = await fetch(linkData.link);
+    if (!fileResp.ok) {
+      res.status(502).json({ error: `Download fehlgeschlagen: HTTP ${fileResp.status}` });
+      return;
+    }
+
+    const fileText = await fileResp.text();
     const summary = parseRocKasse(fileText);
 
     const brutto = parseEur(summary["XAbschlagBrutto"] ?? "0");
