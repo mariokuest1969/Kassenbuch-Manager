@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
 import {
   useListKategorien, getListKategorienQueryKey,
   useListBuchungskonten, getListBuchungskontenQueryKey,
@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   CloudDownload, FolderOpen, FileText, AlertCircle, RefreshCw,
   Undo2, Trash2, CheckSquare, Square, Loader2, CheckCircle2, XCircle,
+  ArrowUpAZ, ArrowDownAZ, ArrowUp01, ArrowDown01,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
@@ -63,6 +64,35 @@ export default function DropboxImport() {
   const [lastImportBatch, setLastImportBatch] = useState<string | null>(null);
   const [undoing, setUndoing] = useState(false);
   const abortRef = useRef(false);
+
+  type SortKey = "name" | "datum";
+  type SortDir = "asc" | "desc";
+  const [sortKey, setSortKey] = useState<SortKey>("datum");
+  const [sortDir, setSortDir] = useState<SortDir>("asc");
+
+  const sortedFiles = useMemo(() => {
+    if (!files) return null;
+    return [...files].sort((a, b) => {
+      let cmp = 0;
+      if (sortKey === "name") {
+        cmp = a.file.name.localeCompare(b.file.name, "de");
+      } else {
+        const { datum: da } = parseFilename(a.file.name);
+        const { datum: db } = parseFilename(b.file.name);
+        cmp = da.localeCompare(db);
+      }
+      return sortDir === "asc" ? cmp : -cmp;
+    });
+  }, [files, sortKey, sortDir]);
+
+  const toggleSort = (key: SortKey) => {
+    if (sortKey === key) {
+      setSortDir(d => d === "asc" ? "desc" : "asc");
+    } else {
+      setSortKey(key);
+      setSortDir("asc");
+    }
+  };
 
   const { data: kategorien } = useListKategorien({ query: { queryKey: getListKategorienQueryKey() } });
   const { data: buchungskonten } = useListBuchungskonten({ query: { queryKey: getListBuchungskontenQueryKey() } });
@@ -214,24 +244,62 @@ export default function DropboxImport() {
       {files !== null && (
         <Card className="shadow-sm border-border">
           <CardContent className="p-4 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <p className="text-sm font-semibold text-foreground flex items-center gap-2">
                 <FileText className="h-4 w-4 text-primary" />
                 Schritt 2: Dateien auswählen
               </p>
-              {files.length > 0 && (
-                <button
-                  type="button"
-                  onClick={toggleAll}
-                  disabled={importing}
-                  className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  {allSelected
-                    ? <CheckSquare className="h-4 w-4 text-primary" />
-                    : <Square className="h-4 w-4" />}
-                  {allSelected ? "Alle abwählen" : "Alle auswählen"}
-                </button>
-              )}
+              <div className="flex items-center gap-2">
+                {files.length > 0 && (
+                  <div className="flex items-center gap-1 border border-border rounded-md overflow-hidden text-xs">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("name")}
+                      disabled={importing}
+                      className={cn(
+                        "flex items-center gap-1 px-2 py-1.5 transition-colors",
+                        sortKey === "name"
+                          ? "bg-primary text-primary-foreground"
+                          : "text-muted-foreground hover:bg-muted"
+                      )}
+                    >
+                      {sortKey === "name" && sortDir === "desc"
+                        ? <ArrowDownAZ className="h-3.5 w-3.5" />
+                        : <ArrowUpAZ className="h-3.5 w-3.5" />}
+                      Name
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("datum")}
+                      disabled={importing}
+                      className={cn(
+                        "flex items-center gap-1 px-2 py-1.5 border-l border-border transition-colors",
+                        sortKey === "datum"
+                          ? "bg-primary text-primary-foreground"
+                          : "text-muted-foreground hover:bg-muted"
+                      )}
+                    >
+                      {sortKey === "datum" && sortDir === "desc"
+                        ? <ArrowDown01 className="h-3.5 w-3.5" />
+                        : <ArrowUp01 className="h-3.5 w-3.5" />}
+                      Datum
+                    </button>
+                  </div>
+                )}
+                {files.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={toggleAll}
+                    disabled={importing}
+                    className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    {allSelected
+                      ? <CheckSquare className="h-4 w-4 text-primary" />
+                      : <Square className="h-4 w-4" />}
+                    {allSelected ? "Alle abwählen" : "Alle auswählen"}
+                  </button>
+                )}
+              </div>
             </div>
 
             {files.length === 0 ? (
@@ -241,7 +309,7 @@ export default function DropboxImport() {
               </div>
             ) : (
               <div className="divide-y divide-border rounded-md border border-border overflow-hidden">
-                {files.map((fs) => (
+                {(sortedFiles ?? files).map((fs) => (
                   <div
                     key={fs.file.path}
                     className={cn(
