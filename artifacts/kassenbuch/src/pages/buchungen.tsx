@@ -946,7 +946,7 @@ export default function Buchungen() {
                       );
                     })()}
                     {!selectMode && (
-                      <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                      <div className="flex items-center shrink-0">
                         <Button
                           variant="ghost" size="icon"
                           className={cn("h-7 w-7 text-muted-foreground", isEditing && "text-primary")}
