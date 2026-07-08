@@ -107,7 +107,7 @@ router.get("/letzte", async (req, res) => {
   const query = GetLetzteBuchungenQueryParams.parse(req.query);
   const limit = query.limit ?? 10;
   const rows = await withJoins()
-    .orderBy(desc(buchungenTable.datum), desc(buchungenTable.erstelltAm))
+    .orderBy(desc(buchungenTable.datum), desc(buchungenTable.typ), desc(buchungenTable.erstelltAm))
     .limit(limit);
   res.json(rows.map((r) => ({ ...r, betrag: Number(r.betrag) })));
 });
@@ -123,7 +123,7 @@ router.get("/", async (req, res) => {
 
   const rows = await withJoins()
     .where(conditions.length > 0 ? and(...conditions) : undefined)
-    .orderBy(desc(buchungenTable.datum), desc(buchungenTable.erstelltAm));
+    .orderBy(desc(buchungenTable.datum), desc(buchungenTable.typ), desc(buchungenTable.erstelltAm));
   res.json(rows.map((r) => ({ ...r, betrag: Number(r.betrag) })));
 });
 
