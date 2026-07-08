@@ -31,7 +31,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Receipt, Search, Filter, Plus, Pencil, Trash2,
+  Receipt, Search, Filter, Plus, Pencil, Trash2, Copy,
   ArrowUpRight, ArrowDownRight, MessageSquare,
   Download, Printer, FileText, X, Check, Bookmark,
   Paperclip, ExternalLink, CheckSquare, Square, RefreshCw,
@@ -159,6 +159,7 @@ export default function Buchungen() {
   // Inline form state
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [isCopying, setIsCopying] = useState(false);
   const [deletingId, setDeleteId] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -318,12 +319,30 @@ export default function Buchungen() {
       pdfPfad: buchung.pdfPfad ?? null,
     });
     setEditingId(buchung.id);
+    setIsCopying(false);
     setIsFormOpen(true);
   };
 
   const handleCancel = () => {
     setIsFormOpen(false);
     setEditingId(null);
+    setIsCopying(false);
+  };
+
+  const handleCopy = (buchung: any) => {
+    form.reset({
+      datum: buchung.datum,
+      beschreibung: buchung.beschreibung,
+      betrag: buchung.betrag,
+      typ: buchung.typ,
+      kategorieId: buchung.kategorieId,
+      buchungskontoId: buchung.buchungskontoId ?? null,
+      notiz: buchung.notiz || "",
+      pdfPfad: null,
+    });
+    setEditingId(null);
+    setIsCopying(true);
+    setIsFormOpen(true);
   };
 
   const handleCreateKategorie = async () => {
@@ -524,8 +543,8 @@ export default function Buchungen() {
       {isFormOpen && (
         <Card ref={formCardRef} className="shadow-sm border-border border-l-4 border-l-primary">
           <CardContent className="p-4">
-            <p className="text-sm font-semibold text-foreground mb-4">
-              {editingId ? "Buchung bearbeiten" : "Neue Buchung"}
+            <p className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
+              {editingId ? "Buchung bearbeiten" : isCopying ? <><Copy className="h-4 w-4 text-primary" />Buchung kopieren</> : "Neue Buchung"}
             </p>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)}>
@@ -931,13 +950,23 @@ export default function Buchungen() {
                         <Button
                           variant="ghost" size="icon"
                           className={cn("h-7 w-7 text-muted-foreground", isEditing && "text-primary")}
+                          title={isEditing ? "Abbrechen" : "Bearbeiten"}
                           onClick={() => isEditing ? handleCancel() : handleOpenEdit(buchung)}
                         >
                           {isEditing ? <X className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
                         </Button>
                         <Button
                           variant="ghost" size="icon"
+                          className="h-7 w-7 text-muted-foreground hover:text-primary"
+                          title="Kopieren"
+                          onClick={() => handleCopy(buchung)}
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost" size="icon"
                           className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                          title="Löschen"
                           onClick={() => setDeleteId(buchung.id)}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
