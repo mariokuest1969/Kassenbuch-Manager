@@ -1,0 +1,1 @@
+- [Vorschau-Cookies und Schreibschutz](preview-cookie-csrf.md) — Der Vorschau-Proxy kann SameSite umschreiben; schreibende API-Anfragen brauchen einen eigenen Herkunftsschutz.

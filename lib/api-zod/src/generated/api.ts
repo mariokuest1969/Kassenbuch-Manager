@@ -8,6 +8,74 @@
 import * as zod from 'zod';
 
 
+export const GetAuthStatusResponse = zod.object({
+  "authenticated": zod.boolean()
+})
+
+
+
+
+
+export const LoginBody = zod.object({
+  "password": zod.string().min(1)
+})
+
+export const LoginResponse = zod.object({
+  "authenticated": zod.boolean()
+})
+
+
+export const LogoutResponse = zod.void()
+
+
+export const GetDropboxConfigResponse = zod.object({
+  "appKeyConfigured": zod.boolean(),
+  "appSecretConfigured": zod.boolean(),
+  "connected": zod.boolean(),
+  "redirectUri": zod.string(),
+  "name": zod.string().nullish(),
+  "email": zod.string().nullish()
+})
+
+
+
+
+
+
+export const UpdateDropboxConfigBody = zod.object({
+  "appKey": zod.string().min(1).optional(),
+  "appSecret": zod.string().min(1).optional()
+})
+
+export const UpdateDropboxConfigResponse = zod.object({
+  "appKeyConfigured": zod.boolean(),
+  "appSecretConfigured": zod.boolean(),
+  "connected": zod.boolean(),
+  "redirectUri": zod.string(),
+  "name": zod.string().nullish(),
+  "email": zod.string().nullish()
+})
+
+
+export const GetDropboxStatusResponse = zod.object({
+  "ok": zod.boolean(),
+  "name": zod.string().nullish(),
+  "email": zod.string().nullish(),
+  "error": zod.string().optional()
+})
+
+
+export const StartDropboxOAuthResponse = zod.void()
+
+
+export const CompleteDropboxOAuthQueryParams = zod.object({
+  "state": zod.coerce.string().optional(),
+  "code": zod.coerce.string().optional()
+})
+
+export const CompleteDropboxOAuthResponse = zod.void()
+
+
 /**
  * @summary Request a presigned URL for file upload
  */

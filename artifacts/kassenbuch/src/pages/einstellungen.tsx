@@ -1,15 +1,18 @@
 import { useState, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useGetDropboxConfig, getGetDropboxConfigQueryKey, useUpdateDropboxConfig, useGetDropboxStatus, getGetDropboxStatusQueryKey } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { Settings, CreditCard, CloudDownload, CheckCircle2, XCircle, RefreshCw, Save, FolderOpen } from "lucide-react";
+import { CreditCard, CloudDownload, CheckCircle2, XCircle, RefreshCw, Save, FolderOpen, Copy, ExternalLink, KeyRound, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const BASE = import.meta.env.BASE_URL ?? "/";
 
 async function apiFetch(path: string, opts?: RequestInit) {
   const res = await fetch(`${BASE}api${path}`, opts);
+  if (!res.ok) throw new Error(`Anfrage fehlgeschlagen (HTTP ${res.status})`);
   return res.json();
 }
 
@@ -23,6 +26,13 @@ type ConnectionStatus = {
 
 export default function Einstellungen() {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const dropboxConfig = useGetDropboxConfig({ query: { queryKey: getGetDropboxConfigQueryKey(), retry: false, refetchOnWindowFocus: true } });
+  const updateConfig = useUpdateDropboxConfig();
+  const connection = useGetDropboxStatus({ query: { enabled: false, queryKey: getGetDropboxStatusQueryKey(), retry: false } });
+  const [appKey, setAppKey] = useState("");
+  const [appSecret, setAppSecret] = useState("");
+  const [oauthReturn] = useState(() => new URLSearchParams(window.location.search).get("dropbox"));
 
   // ── Settings from DB ──
   const [settings, setSettings] = useState<Record<string, string>>({});
@@ -33,6 +43,14 @@ export default function Einstellungen() {
   const [dropboxStatus, setDropboxStatus] = useState<ConnectionStatus>(null);
   const [testingDropbox, setTestingDropbox] = useState(false);
   const [savingDropbox, setSavingDropbox] = useState(false);
+
+  useEffect(() => {
+    if (oauthReturn === "connected" || oauthReturn === "error") {
+      void Promise.all([dropboxConfig.refetch(), connection.refetch()]);
+    }
+    // Only check once when arriving from the provider.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [oauthReturn]);
 
   // ── SumUp ──
   const [sumupStatus, setSumupStatus] = useState<ConnectionStatus>(null);
@@ -54,12 +72,42 @@ export default function Einstellungen() {
     setTestingDropbox(true);
     setDropboxStatus(null);
     try {
-      const data = await apiFetch("/dropbox/status");
-      setDropboxStatus(data);
+      const result = await connection.refetch();
+      if (result.error || !result.data) throw result.error ?? new Error("Keine Antwort");
+      setDropboxStatus({ ...result.data, name: result.data.name ?? undefined, email: result.data.email ?? undefined });
     } catch {
       setDropboxStatus({ ok: false, error: "Netzwerkfehler" });
     } finally {
       setTestingDropbox(false);
+    }
+  };
+
+  const handleSaveCredentials = async () => {
+    const data = {
+      ...(appKey.trim() ? { appKey: appKey.trim() } : {}),
+      ...(appSecret.trim() ? { appSecret: appSecret.trim() } : {}),
+    };
+    if (!Object.keys(data).length) return;
+    try {
+      const config = await updateConfig.mutateAsync({ data });
+      queryClient.setQueryData(getGetDropboxConfigQueryKey(), config);
+      setAppKey("");
+      setAppSecret("");
+      setDropboxStatus(null);
+      toast({ title: "Dropbox-Zugangsdaten gespeichert" });
+    } catch {
+      setAppSecret("");
+      toast({ title: "Zugangsdaten konnten nicht gespeichert werden", variant: "destructive" });
+    }
+  };
+
+  const copyRedirect = async () => {
+    if (!dropboxConfig.data?.redirectUri) return;
+    try {
+      await navigator.clipboard.writeText(dropboxConfig.data.redirectUri);
+      toast({ title: "Redirect-URI kopiert" });
+    } catch {
+      toast({ title: "Kopieren nicht möglich. Bitte URI manuell markieren.", variant: "destructive" });
     }
   };
 
@@ -95,35 +143,111 @@ export default function Einstellungen() {
   };
 
   return (
-    <div className="space-y-6 pb-20 md:pb-0 max-w-2xl">
+    <div className="space-y-6 pb-8 max-w-2xl">
       <div>
+        <p className="text-[11px] uppercase tracking-[0.2em] text-primary font-semibold mb-2">Kassenbuch / Verwaltung</p>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Einstellungen</h1>
-        <p className="text-muted-foreground mt-1">Verbindungen konfigurieren und testen.</p>
+        <p className="text-muted-foreground mt-1">Externe Verbindungen sicher einrichten und prüfen.</p>
       </div>
 
       {/* ── Dropbox ── */}
-      <Card className="shadow-sm border-border border-l-4 border-l-[#0061ff]">
-        <CardContent className="p-5 space-y-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0061ff]/10">
-              <CloudDownload className="h-5 w-5 text-[#0061ff]" />
+      <Card className="shadow-sm border-border overflow-hidden">
+        <CardContent className="p-0">
+          <div className="flex flex-wrap items-center gap-3 p-5 sm:p-6 bg-primary/[0.045] border-b border-border">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+              <CloudDownload className="h-5 w-5 text-primary" />
             </div>
             <div>
               <p className="font-semibold text-foreground">Dropbox</p>
-              <p className="text-xs text-muted-foreground">roc.Kasse Z-Abschluss Dateien</p>
+              <p className="text-xs text-muted-foreground">Z-Abschlüsse aus roc.Kasse importieren</p>
             </div>
             <div className="ml-auto">
               <Button
-                variant="outline" size="sm" className="h-8"
+                variant="outline" size="sm" className="min-h-10"
                 onClick={handleTestDropbox}
-                disabled={testingDropbox}
+                disabled={testingDropbox || dropboxConfig.isPending}
+                data-testid="button-test-dropbox"
               >
                 {testingDropbox
-                  ? <><RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" />Testen…</>
+                  ? "Prüfe…"
                   : "Verbindung testen"}
               </Button>
             </div>
           </div>
+
+          <div className="p-5 sm:p-6 space-y-6">
+          {oauthReturn === "connected" && (
+            <div role="status" data-testid="status-dropbox-oauth-success" className="flex gap-3 rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm text-primary">
+              <CheckCircle2 className="h-5 w-5 shrink-0" /><span>Dropbox-Anmeldung abgeschlossen. Der Verbindungsstatus wird aktualisiert.</span>
+            </div>
+          )}
+          {oauthReturn === "error" && (
+            <div role="alert" data-testid="status-dropbox-oauth-error" className="flex gap-3 rounded-lg border border-destructive/25 bg-destructive/10 p-4 text-sm text-destructive">
+              <XCircle className="h-5 w-5 shrink-0" /><span>Dropbox konnte nicht verbunden werden. Prüfen Sie die Zugangsdaten und die Redirect-URI und versuchen Sie es erneut.</span>
+            </div>
+          )}
+
+          {dropboxConfig.isPending ? (
+            <div role="status" className="space-y-3 animate-pulse" aria-label="Dropbox-Konfiguration wird geladen">
+              <div className="h-5 w-1/2 bg-muted rounded" /><div className="h-10 bg-muted rounded" /><div className="h-10 bg-muted rounded" />
+            </div>
+          ) : dropboxConfig.isError ? (
+            <div role="alert" className="rounded-lg bg-destructive/10 border border-destructive/20 p-4 text-sm">
+              <p>Die Dropbox-Konfiguration konnte nicht geladen werden.</p>
+              <Button variant="outline" size="sm" className="mt-3" onClick={() => dropboxConfig.refetch()} data-testid="button-retry-dropbox-config">Erneut versuchen</Button>
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap gap-2" data-testid="status-dropbox-configuration">
+                <span className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium", dropboxConfig.data?.appKeyConfigured && dropboxConfig.data?.appSecretConfigured ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")}>
+                  <KeyRound className="h-3.5 w-3.5" /> Zugangsdaten {dropboxConfig.data?.appKeyConfigured && dropboxConfig.data?.appSecretConfigured ? "hinterlegt" : "unvollständig"}
+                </span>
+                <span className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium", dropboxConfig.data?.connected ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")}>
+                  <ShieldCheck className="h-3.5 w-3.5" /> {dropboxConfig.data?.connected ? "Verbunden" : "Nicht verbunden"}
+                </span>
+              </div>
+              {dropboxConfig.data?.connected && (dropboxConfig.data.name || dropboxConfig.data.email) && (
+                <p data-testid="text-dropbox-account" className="text-sm text-muted-foreground">Verbundenes Konto: <span className="font-medium text-foreground">{dropboxConfig.data.name || dropboxConfig.data.email}</span>{dropboxConfig.data.name && dropboxConfig.data.email ? ` · ${dropboxConfig.data.email}` : ""}</p>
+              )}
+
+              <div className="border-t border-border pt-5 space-y-4">
+                <div><h2 className="font-semibold text-foreground">1. App-Zugangsdaten</h2><p className="mt-1 text-xs text-muted-foreground leading-relaxed">App Key und App Secret Ihrer Dropbox-App eintragen. Bereits gespeicherte Werte werden aus Sicherheitsgründen nicht angezeigt. Leere Felder bleiben unverändert.</p></div>
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="space-y-2"><label htmlFor="dropbox-app-key" className="text-sm font-medium">App Key</label><Input id="dropbox-app-key" data-testid="input-dropbox-app-key" autoComplete="off" value={appKey} onChange={(e) => setAppKey(e.target.value)} placeholder={dropboxConfig.data?.appKeyConfigured ? "Hinterlegt · ersetzen" : "App Key eingeben"} className="h-11" /></div>
+                  <div className="space-y-2"><label htmlFor="dropbox-app-secret" className="text-sm font-medium">App Secret</label><Input id="dropbox-app-secret" data-testid="input-dropbox-app-secret" type="password" autoComplete="new-password" value={appSecret} onChange={(e) => setAppSecret(e.target.value)} placeholder={dropboxConfig.data?.appSecretConfigured ? "Hinterlegt · ersetzen" : "App Secret eingeben"} className="h-11" /></div>
+                </div>
+                <Button data-testid="button-save-dropbox-credentials" onClick={handleSaveCredentials} disabled={updateConfig.isPending || (!appKey.trim() && !appSecret.trim())} className="min-h-11">
+                  <Save className="mr-2 h-4 w-4" />{updateConfig.isPending ? "Speichert…" : "Zugangsdaten speichern"}
+                </Button>
+              </div>
+
+              <div className="border-t border-border pt-5 space-y-4">
+                <div><h2 className="font-semibold text-foreground">2. Redirect-URI hinterlegen</h2><p className="mt-1 text-xs text-muted-foreground">Diese Adresse exakt in der Dropbox Developer Console unter „OAuth 2 Redirect URIs“ eintragen.</p></div>
+                {dropboxConfig.data?.redirectUri ? (
+                  <div className="flex items-stretch gap-2">
+                    <code data-testid="text-dropbox-redirect-uri" className="flex-1 min-w-0 break-all select-all rounded-md border border-border bg-muted/40 px-3 py-3 text-xs text-foreground">{dropboxConfig.data.redirectUri}</code>
+                    <Button variant="outline" data-testid="button-copy-dropbox-redirect-uri" aria-label="Redirect-URI kopieren" title="Redirect-URI kopieren" onClick={copyRedirect} className="min-h-11 shrink-0"><Copy className="h-4 w-4" /></Button>
+                  </div>
+                ) : <p className="text-sm text-muted-foreground">Noch keine Redirect-URI verfügbar.</p>}
+              </div>
+
+              <div className="border-t border-border pt-5 space-y-3">
+                <div><h2 className="font-semibold text-foreground">3. Dropbox verbinden</h2><p className="mt-1 text-xs text-muted-foreground">Die offizielle Dropbox-Anmeldung öffnet sich in einem neuen Tab. Nach der Freigabe kehren Sie dort zu den Einstellungen zurück.</p></div>
+                {dropboxConfig.data?.appKeyConfigured && dropboxConfig.data?.appSecretConfigured ? (
+                  <Button asChild data-testid="button-connect-dropbox" className="min-h-11">
+                    <a href={`${BASE}api/dropbox/oauth/start`} target="_blank" rel="noopener noreferrer">
+                      {dropboxConfig.data?.connected ? "Konto erneut verbinden" : "Mit Dropbox verbinden"} <ExternalLink className="ml-2 h-4 w-4" />
+                    </a>
+                  </Button>
+                ) : (
+                  <Button disabled data-testid="button-connect-dropbox" className="min-h-11">
+                    Mit Dropbox verbinden <ExternalLink className="ml-2 h-4 w-4" />
+                  </Button>
+                )}
+                {(!dropboxConfig.data?.appKeyConfigured || !dropboxConfig.data?.appSecretConfigured) && <p className="text-xs text-muted-foreground">Bitte zuerst App Key und App Secret speichern.</p>}
+              </div>
+            </>
+          )}
 
           {/* Connection status */}
           {dropboxStatus && (
@@ -158,8 +282,11 @@ export default function Einstellungen() {
               Dropbox-Pfad zum roc.Kasse Export-Ordner (z.B. <code className="font-mono bg-muted px-1 rounded">/roc.Kasse</code>).
               Wird im Dropbox-Import als Vorauswahl verwendet.
             </p>
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <Input
+                id="dropbox-folder"
+                data-testid="input-dropbox-folder"
+                aria-label="Standard-Ordner"
                 value={dropboxFolder}
                 onChange={(e) => setDropboxFolder(e.target.value)}
                 placeholder="/roc.Kasse"
@@ -168,6 +295,7 @@ export default function Einstellungen() {
               />
               <Button
                 size="sm" className="h-9 shrink-0"
+                data-testid="button-save-dropbox-folder"
                 onClick={handleSaveDropbox}
                 disabled={savingDropbox || dropboxFolder === (settings.dropbox_ordner ?? "")}
               >
@@ -176,9 +304,7 @@ export default function Einstellungen() {
                   : <><Save className="mr-1.5 h-3.5 w-3.5" />Speichern</>}
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Die Dropbox-Anmeldung wird über die Replit-Integration verwaltet. Um das verknüpfte Konto zu wechseln, wende dich an den Administrator.
-            </p>
+          </div>
           </div>
         </CardContent>
       </Card>

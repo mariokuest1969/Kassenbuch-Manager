@@ -20,6 +20,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AuthStatus,
   Buchung,
   BuchungInput,
   BuchungUpdate,
@@ -27,7 +28,11 @@ import type {
   BuchungskontoInput,
   Buchungstext,
   BuchungstextInput,
+  CompleteDropboxOAuthParams,
   DeleteBuchungBatch200,
+  DropboxConfig,
+  DropboxCredentialsInput,
+  DropboxStatus,
   ErrorEnvelope,
   GetLetzteBuchungenParams,
   GetStatistikParams,
@@ -35,6 +40,7 @@ import type {
   Kategorie,
   KategorieInput,
   ListBuchungenParams,
+  LoginInput,
   Saldo,
   Statistik,
   UploadUrlRequest,
@@ -67,6 +73,560 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetAuthStatusUrl = () => {
+
+
+
+
+  return `/api/auth/status`
+}
+
+export const getAuthStatus = async ( options?: RequestInit): Promise<AuthStatus> => {
+
+  return customFetch<AuthStatus>(getGetAuthStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAuthStatusQueryKey = () => {
+    return [
+    `/api/auth/status`
+    ] as const;
+    }
+
+
+export const getGetAuthStatusQueryOptions = <TData = Awaited<ReturnType<typeof getAuthStatus>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAuthStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAuthStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAuthStatus>>> = ({ signal }) => getAuthStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAuthStatus>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAuthStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getAuthStatus>>>
+export type GetAuthStatusQueryError = ErrorType<unknown>
+
+
+
+export function useGetAuthStatus<TData = Awaited<ReturnType<typeof getAuthStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAuthStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAuthStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getLoginUrl = () => {
+
+
+
+
+  return `/api/auth/login`
+}
+
+export const login = async (loginInput: LoginInput, options?: RequestInit): Promise<AuthStatus> => {
+
+  return customFetch<AuthStatus>(getLoginUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(loginInput)
+  }
+);}
+
+
+
+
+export const getLoginMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof login>>, TError,{data: BodyType<LoginInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof login>>, TError,{data: BodyType<LoginInput>}, TContext> => {
+
+const mutationKey = ['login'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof login>>, {data: BodyType<LoginInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  login(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LoginMutationResult = NonNullable<Awaited<ReturnType<typeof login>>>
+    export type LoginMutationBody = BodyType<LoginInput>
+    export type LoginMutationError = ErrorType<void>
+
+    export const useLogin = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof login>>, TError,{data: BodyType<LoginInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof login>>,
+        TError,
+        {data: BodyType<LoginInput>},
+        TContext
+      > => {
+      return useMutation(getLoginMutationOptions(options));
+    }
+
+export const getLogoutUrl = () => {
+
+
+
+
+  return `/api/auth/logout`
+}
+
+export const logout = async ( options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getLogoutUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getLogoutMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logout>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof logout>>, TError,void, TContext> => {
+
+const mutationKey = ['logout'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof logout>>, void> = () => {
+
+
+          return  logout(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LogoutMutationResult = NonNullable<Awaited<ReturnType<typeof logout>>>
+
+    export type LogoutMutationError = ErrorType<unknown>
+
+    export const useLogout = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logout>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof logout>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getLogoutMutationOptions(options));
+    }
+
+export const getGetDropboxConfigUrl = () => {
+
+
+
+
+  return `/api/dropbox/config`
+}
+
+export const getDropboxConfig = async ( options?: RequestInit): Promise<DropboxConfig> => {
+
+  return customFetch<DropboxConfig>(getGetDropboxConfigUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDropboxConfigQueryKey = () => {
+    return [
+    `/api/dropbox/config`
+    ] as const;
+    }
+
+
+export const getGetDropboxConfigQueryOptions = <TData = Awaited<ReturnType<typeof getDropboxConfig>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDropboxConfig>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDropboxConfigQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDropboxConfig>>> = ({ signal }) => getDropboxConfig({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDropboxConfig>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetDropboxConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getDropboxConfig>>>
+export type GetDropboxConfigQueryError = ErrorType<unknown>
+
+
+
+export function useGetDropboxConfig<TData = Awaited<ReturnType<typeof getDropboxConfig>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDropboxConfig>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetDropboxConfigQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateDropboxConfigUrl = () => {
+
+
+
+
+  return `/api/dropbox/config`
+}
+
+export const updateDropboxConfig = async (dropboxCredentialsInput: DropboxCredentialsInput, options?: RequestInit): Promise<DropboxConfig> => {
+
+  return customFetch<DropboxConfig>(getUpdateDropboxConfigUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(dropboxCredentialsInput)
+  }
+);}
+
+
+
+
+export const getUpdateDropboxConfigMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDropboxConfig>>, TError,{data: BodyType<DropboxCredentialsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateDropboxConfig>>, TError,{data: BodyType<DropboxCredentialsInput>}, TContext> => {
+
+const mutationKey = ['updateDropboxConfig'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateDropboxConfig>>, {data: BodyType<DropboxCredentialsInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateDropboxConfig(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateDropboxConfigMutationResult = NonNullable<Awaited<ReturnType<typeof updateDropboxConfig>>>
+    export type UpdateDropboxConfigMutationBody = BodyType<DropboxCredentialsInput>
+    export type UpdateDropboxConfigMutationError = ErrorType<unknown>
+
+    export const useUpdateDropboxConfig = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDropboxConfig>>, TError,{data: BodyType<DropboxCredentialsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateDropboxConfig>>,
+        TError,
+        {data: BodyType<DropboxCredentialsInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateDropboxConfigMutationOptions(options));
+    }
+
+export const getGetDropboxStatusUrl = () => {
+
+
+
+
+  return `/api/dropbox/status`
+}
+
+export const getDropboxStatus = async ( options?: RequestInit): Promise<DropboxStatus> => {
+
+  return customFetch<DropboxStatus>(getGetDropboxStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDropboxStatusQueryKey = () => {
+    return [
+    `/api/dropbox/status`
+    ] as const;
+    }
+
+
+export const getGetDropboxStatusQueryOptions = <TData = Awaited<ReturnType<typeof getDropboxStatus>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDropboxStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDropboxStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDropboxStatus>>> = ({ signal }) => getDropboxStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDropboxStatus>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetDropboxStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getDropboxStatus>>>
+export type GetDropboxStatusQueryError = ErrorType<unknown>
+
+
+
+export function useGetDropboxStatus<TData = Awaited<ReturnType<typeof getDropboxStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDropboxStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetDropboxStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getStartDropboxOAuthUrl = () => {
+
+
+
+
+  return `/api/dropbox/oauth/start`
+}
+
+export const startDropboxOAuth = async ( options?: RequestInit): Promise<unknown> => {
+
+  return customFetch<unknown>(getStartDropboxOAuthUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getStartDropboxOAuthQueryKey = () => {
+    return [
+    `/api/dropbox/oauth/start`
+    ] as const;
+    }
+
+
+export const getStartDropboxOAuthQueryOptions = <TData = Awaited<ReturnType<typeof startDropboxOAuth>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof startDropboxOAuth>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getStartDropboxOAuthQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof startDropboxOAuth>>> = ({ signal }) => startDropboxOAuth({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof startDropboxOAuth>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type StartDropboxOAuthQueryResult = NonNullable<Awaited<ReturnType<typeof startDropboxOAuth>>>
+export type StartDropboxOAuthQueryError = ErrorType<void>
+
+
+
+export function useStartDropboxOAuth<TData = Awaited<ReturnType<typeof startDropboxOAuth>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof startDropboxOAuth>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getStartDropboxOAuthQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCompleteDropboxOAuthUrl = (params?: CompleteDropboxOAuthParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/dropbox/oauth/callback?${stringifiedParams}` : `/api/dropbox/oauth/callback`
+}
+
+export const completeDropboxOAuth = async (params?: CompleteDropboxOAuthParams, options?: RequestInit): Promise<unknown> => {
+
+  return customFetch<unknown>(getCompleteDropboxOAuthUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getCompleteDropboxOAuthQueryKey = (params?: CompleteDropboxOAuthParams,) => {
+    return [
+    `/api/dropbox/oauth/callback`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getCompleteDropboxOAuthQueryOptions = <TData = Awaited<ReturnType<typeof completeDropboxOAuth>>, TError = ErrorType<void>>(params?: CompleteDropboxOAuthParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof completeDropboxOAuth>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCompleteDropboxOAuthQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof completeDropboxOAuth>>> = ({ signal }) => completeDropboxOAuth(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof completeDropboxOAuth>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type CompleteDropboxOAuthQueryResult = NonNullable<Awaited<ReturnType<typeof completeDropboxOAuth>>>
+export type CompleteDropboxOAuthQueryError = ErrorType<void>
+
+
+
+export function useCompleteDropboxOAuth<TData = Awaited<ReturnType<typeof completeDropboxOAuth>>, TError = ErrorType<void>>(
+ params?: CompleteDropboxOAuthParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof completeDropboxOAuth>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getCompleteDropboxOAuthQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getRequestUploadUrlUrl = () => {
 

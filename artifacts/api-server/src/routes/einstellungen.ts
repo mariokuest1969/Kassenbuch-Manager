@@ -6,7 +6,7 @@ const router = Router();
 
 // GET /einstellungen — alle Einstellungen als flaches Objekt
 router.get("/", async (_req, res) => {
-  const rows = await db.select().from(einstellungenTable);
+  const rows = await db.select().from(einstellungenTable).where(eq(einstellungenTable.schluessel, "dropbox_ordner"));
   const result: Record<string, string> = {};
   for (const row of rows) result[row.schluessel] = row.wert;
   res.json(result);
@@ -15,8 +15,10 @@ router.get("/", async (_req, res) => {
 // PATCH /einstellungen — mehrere Schlüssel setzen/überschreiben
 router.patch("/", async (req, res) => {
   const updates = req.body as Record<string, string>;
-  if (typeof updates !== "object" || Array.isArray(updates)) {
-    res.status(400).json({ error: "Body muss ein Objekt sein" });
+  if (!updates || typeof updates !== "object" || Array.isArray(updates) ||
+      Object.keys(updates).some((key) => key !== "dropbox_ordner") ||
+      typeof updates.dropbox_ordner !== "string") {
+    res.status(400).json({ error: "Nur der Dropbox-Ordner kann hier geändert werden." });
     return;
   }
   for (const [schluessel, wert] of Object.entries(updates)) {

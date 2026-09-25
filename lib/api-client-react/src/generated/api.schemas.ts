@@ -5,6 +5,42 @@
  * Kassenbuch API
  * OpenAPI spec version: 0.1.0
  */
+export interface AuthStatus {
+  authenticated: boolean;
+}
+
+export interface LoginInput {
+  /** @minLength 1 */
+  password: string;
+}
+
+export interface DropboxConfig {
+  appKeyConfigured: boolean;
+  appSecretConfigured: boolean;
+  connected: boolean;
+  redirectUri: string;
+  /** @nullable */
+  name?: string | null;
+  /** @nullable */
+  email?: string | null;
+}
+
+export interface DropboxCredentialsInput {
+  /** @minLength 1 */
+  appKey?: string;
+  /** @minLength 1 */
+  appSecret?: string;
+}
+
+export interface DropboxStatus {
+  ok: boolean;
+  /** @nullable */
+  name?: string | null;
+  /** @nullable */
+  email?: string | null;
+  error?: string;
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -200,6 +236,11 @@ export interface Statistik {
   monatsuebersicht: MonatsSumme[];
   topKategorien: KategorieSumme[];
 }
+
+export type CompleteDropboxOAuthParams = {
+state?: string;
+code?: string;
+};
 
 export type ListBuchungenParams = {
 typ?: ListBuchungenTyp;

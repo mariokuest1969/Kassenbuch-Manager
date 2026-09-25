@@ -22,8 +22,109 @@ tags:
     description: Auswertungen und Saldo
   - name: Storage
     description: Object storage upload and serving endpoints.
+  - name: auth
+    description: Passwortgeschützter Zugang
+  - name: dropbox
+    description: Dropbox-App und OAuth-Verbindung
 
 paths:
+  /auth/status:
+    get:
+      tags: [auth]
+      operationId: getAuthStatus
+      responses:
+        "200":
+          description: Anmeldestatus
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthStatus"
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Angemeldet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthStatus"
+        "401":
+          description: Passwort falsch
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      responses:
+        "204":
+          description: Abgemeldet
+  /dropbox/config:
+    get:
+      tags: [dropbox]
+      operationId: getDropboxConfig
+      responses:
+        "200":
+          description: Verbindungsstatus ohne Geheimnisse
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DropboxConfig"
+    patch:
+      tags: [dropbox]
+      operationId: updateDropboxConfig
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DropboxCredentialsInput"
+      responses:
+        "200":
+          description: Zugangsdaten gespeichert
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DropboxConfig"
+  /dropbox/status:
+    get:
+      tags: [dropbox]
+      operationId: getDropboxStatus
+      responses:
+        "200":
+          description: Dropbox-Verbindungsstatus
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DropboxStatus"
+  /dropbox/oauth/start:
+    get:
+      tags: [dropbox]
+      operationId: startDropboxOAuth
+      responses:
+        "302":
+          description: Weiterleitung zur offiziellen Dropbox-Anmeldeseite
+  /dropbox/oauth/callback:
+    get:
+      tags: [dropbox]
+      operationId: completeDropboxOAuth
+      parameters:
+        - name: state
+          in: query
+          schema: { type: string }
+        - name: code
+          in: query
+          schema: { type: string }
+      responses:
+        "302":
+          description: Weiterleitung zur App nach Dropbox-Freigabe
+
   /storage/uploads/request-url:
     post:
       tags: [Storage]
@@ -471,6 +572,40 @@ paths:
 
 components:
   schemas:
+    AuthStatus:
+      type: object
+      required: [authenticated]
+      properties:
+        authenticated: { type: boolean }
+    LoginInput:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string, minLength: 1 }
+    DropboxConfig:
+      type: object
+      required: [appKeyConfigured, appSecretConfigured, connected, redirectUri]
+      properties:
+        appKeyConfigured: { type: boolean }
+        appSecretConfigured: { type: boolean }
+        connected: { type: boolean }
+        redirectUri: { type: string }
+        name: { type: ["string", "null"] }
+        email: { type: ["string", "null"] }
+    DropboxCredentialsInput:
+      type: object
+      properties:
+        appKey: { type: string, minLength: 1 }
+        appSecret: { type: string, minLength: 1 }
+    DropboxStatus:
+      type: object
+      required: [ok]
+      properties:
+        ok: { type: boolean }
+        name: { type: ["string", "null"] }
+        email: { type: ["string", "null"] }
+        error: { type: string }
+
     HealthStatus:
       type: object
       properties:

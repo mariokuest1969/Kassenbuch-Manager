@@ -1,9 +1,95 @@
 import { Router } from "express";
-import { ReplitConnectors } from "@replit/connectors-sdk";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { db } from "@workspace/db";
 import { buchungenTable } from "@workspace/db";
+import {
+  connectDropbox, dropboxRequest, getDropboxApp, getDropboxSettings,
+  publicDropboxConfig, saveDropboxCredentials, getDropboxRedirectUri,
+} from "../lib/dropboxClient";
+import { signValue, verifySignedValue } from "../lib/appSecurity";
 
 const router = Router();
+const stateCookie = "dropbox_oauth_state";
+const stateDuration = 10 * 60 * 1000;
+
+router.get("/config", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json(publicDropboxConfig(req, await getDropboxSettings()));
+});
+
+router.patch("/config", async (req, res) => {
+  const body = req.body as { appKey?: unknown; appSecret?: unknown } | undefined;
+  if (!body || typeof body !== "object" || Array.isArray(body) ||
+      Object.keys(body).some((key) => key !== "appKey" && key !== "appSecret") ||
+      (body.appKey !== undefined && (typeof body.appKey !== "string" || body.appKey.trim().length === 0 || body.appKey.length > 256)) ||
+      (body.appSecret !== undefined && (typeof body.appSecret !== "string" || body.appSecret.trim().length === 0 || body.appSecret.length > 256))) {
+    res.status(400).json({ error: "Bitte einen gültigen App Key und ein App Secret eingeben." });
+    return;
+  }
+  await saveDropboxCredentials(
+    typeof body.appKey === "string" ? body.appKey.trim() : undefined,
+    typeof body.appSecret === "string" ? body.appSecret.trim() : undefined,
+  );
+  res.set("Cache-Control", "no-store");
+  res.json(publicDropboxConfig(req, await getDropboxSettings()));
+});
+
+router.get("/oauth/start", async (req, res) => {
+  const saved = await getDropboxSettings();
+  const app = getDropboxApp(saved);
+  if (!app) {
+    res.status(400).json({ error: "Bitte zuerst Dropbox App Key und App Secret speichern." });
+    return;
+  }
+  const state = signValue(`${Date.now()}-${randomBytes(24).toString("base64url")}`, "dropbox-oauth");
+  res.cookie(stateCookie, state, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production" || req.secure,
+    path: "/api/dropbox/oauth",
+    maxAge: stateDuration,
+  });
+  const authorize = new URL("https://www.dropbox.com/oauth2/authorize");
+  authorize.searchParams.set("client_id", app.appKey);
+  authorize.searchParams.set("response_type", "code");
+  authorize.searchParams.set("token_access_type", "offline");
+  authorize.searchParams.set("redirect_uri", getDropboxRedirectUri(req));
+  authorize.searchParams.set("scope", "account_info.read files.metadata.read files.content.read");
+  authorize.searchParams.set("state", state);
+  res.redirect(302, authorize.toString());
+});
+
+// Dropbox redirects back from another origin: this endpoint is public, but
+// the short-lived, signed state must match the browser's HTTP-only cookie.
+router.get("/oauth/callback", async (req, res) => {
+  const state = typeof req.query.state === "string" ? req.query.state : "";
+  const cookie = req.cookies?.[stateCookie];
+  const payload = verifySignedValue(state, "dropbox-oauth");
+  const issuedAt = payload ? Number(payload.split("-")[0]) : NaN;
+  if (typeof cookie !== "string" || cookie.length !== state.length ||
+      !timingSafeEqual(Buffer.from(cookie), Buffer.from(state)) ||
+      !Number.isFinite(issuedAt) || issuedAt > Date.now() ||
+      Date.now() - issuedAt > stateDuration) {
+    res.status(400).send("Ungültige oder abgelaufene Dropbox-Freigabe. Bitte in der App erneut starten.");
+    return;
+  }
+  res.clearCookie(stateCookie, {
+    httpOnly: true, sameSite: "lax",
+    secure: process.env.NODE_ENV === "production" || req.secure,
+    path: "/api/dropbox/oauth",
+  });
+  if (req.query.error || typeof req.query.code !== "string" || !req.query.code) {
+    res.redirect("/einstellungen?dropbox=error");
+    return;
+  }
+  try {
+    await connectDropbox(req, req.query.code);
+    res.redirect("/einstellungen?dropbox=connected");
+  } catch (err) {
+    req.log.warn({ err }, "Dropbox OAuth konnte nicht abgeschlossen werden");
+    res.redirect("/einstellungen?dropbox=error");
+  }
+});
 
 // Parse roc.Kasse TXT format:
 // Each line is tab-separated and ends with </end>
@@ -42,28 +128,12 @@ router.post("/preview", async (req, res) => {
   }
 
   try {
-    const connectors = new ReplitConnectors();
-
-    // Step 1: get a temporary download link (avoids content.dropboxapi.com routing issue)
-    const linkResp = await connectors.proxy("dropbox", "/2/files/get_temporary_link", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ path }),
-    });
-
-    if (!linkResp.ok) {
-      const errText = await linkResp.text();
-      res.status(502).json({ error: `Dropbox-Fehler: ${errText}` });
-      return;
-    }
-
-    const linkData = await linkResp.json() as { link: string };
+    const linkData = await dropboxRequest<{ link: string }>("/2/files/get_temporary_link", { path });
     if (!linkData.link) {
       res.status(502).json({ error: "Kein Download-Link erhalten" });
       return;
     }
 
-    // Step 2: fetch the actual file from the temporary link directly
     const fileResp = await fetch(linkData.link);
     if (!fileResp.ok) {
       res.status(502).json({ error: `Download fehlgeschlagen: HTTP ${fileResp.status}` });
@@ -136,27 +206,18 @@ router.post("/import", async (req, res) => {
 // GET /dropbox/status — test Dropbox connection
 router.get("/status", async (req, res) => {
   try {
-    const connectors = new ReplitConnectors();
-    const response = await connectors.proxy("dropbox", "/2/users/get_current_account", {
-      method: "POST",
-      headers: { "Content-Type": "" },
-    });
-    if (!response.ok) {
-      res.json({ ok: false, error: `HTTP ${response.status}` });
-      return;
-    }
-    const data = await response.json() as {
+    const data = await dropboxRequest<{
       name?: { display_name?: string };
       email?: string;
-    };
+    }>("/2/users/get_current_account");
     res.json({
       ok: true,
       name: data.name?.display_name ?? null,
       email: data.email ?? null,
     });
   } catch (err) {
-    req.log.error({ err }, "Dropbox status error");
-    res.json({ ok: false, error: "Verbindungsfehler" });
+    req.log.warn({ err }, "Dropbox status error");
+    res.json({ ok: false, error: err instanceof Error ? err.message : "Verbindungsfehler" });
   }
 });
 
@@ -169,28 +230,25 @@ router.post("/list-folder", async (req, res) => {
   }
 
   try {
-    const connectors = new ReplitConnectors();
-    const response = await connectors.proxy("dropbox", "/2/files/list_folder", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ path, recursive: false }),
-    });
-
-    if (!response.ok) {
-      const errText = await response.text();
-      res.status(502).json({ error: `Dropbox-Fehler: ${errText}` });
-      return;
+    type FolderPage = {
+      entries: Array<{ ".tag": string; name: string; path_display: string }>;
+      has_more: boolean;
+      cursor: string;
+    };
+    let data = await dropboxRequest<FolderPage>("/2/files/list_folder", { path, recursive: false });
+    const entries = [...(data.entries ?? [])];
+    while (data.has_more) {
+      data = await dropboxRequest<FolderPage>("/2/files/list_folder/continue", { cursor: data.cursor });
+      entries.push(...(data.entries ?? []));
     }
-
-    const data = await response.json() as { entries: Array<{ ".tag": string; name: string; path_display: string }> };
-    const files = (data.entries ?? [])
+    const files = entries
       .filter((e) => e[".tag"] === "file" && e.name.toLowerCase().endsWith(".txt"))
       .map((e) => ({ name: e.name, path: e.path_display }));
 
     res.json({ files });
   } catch (err) {
-    req.log.error({ err }, "Dropbox list-folder error");
-    res.status(500).json({ error: "Interner Fehler beim Auflisten des Dropbox-Ordners" });
+    req.log.warn({ err }, "Dropbox list-folder error");
+    res.status(502).json({ error: err instanceof Error ? err.message : "Dropbox-Ordner konnte nicht geladen werden." });
   }
 });
 

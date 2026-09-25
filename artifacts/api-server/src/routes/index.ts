@@ -10,9 +10,11 @@ import dropboxRouter from "./dropbox";
 import storageRouter from "./storage";
 import sumupRouter from "./sumup";
 import einstellungenRouter from "./einstellungen";
+import authRouter from "./auth";
 
 const router: IRouter = Router();
 
+router.use("/auth", authRouter);
 router.use(storageRouter);
 router.use(healthRouter);
 router.use("/buchungen", buchungenRouter);

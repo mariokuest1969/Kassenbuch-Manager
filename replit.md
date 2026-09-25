@@ -1,6 +1,6 @@
-# [Project name]
+# Kassenbuch
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+Private Buchhaltung mit Buchungen, Auswertungen und Importen aus Dropbox und SumUp.
 
 ## Run & Operate
 
@@ -10,6 +10,7 @@ _Replace the heading above with the project's name, and this line with one sente
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - Required env: `DATABASE_URL` — Postgres connection string
+- Required Replit Secrets: `SESSION_SECRET`, `KASSENBUCH_LOGIN_PASSWORD` — gemeinsamer Passwort-Login und Verschlüsselung der Dropbox-Verbindung
 
 ## Stack
 
@@ -38,7 +39,10 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Ohne beide Login-Secrets startet die API absichtlich nicht; es gibt keinen ungeschützten Fallback.
+- Das Dropbox App Secret und die OAuth-Tokens werden vor dem Speichern mit einem aus `SESSION_SECRET` abgeleiteten Schlüssel verschlüsselt. Eine Rotation von `SESSION_SECRET` erfordert deshalb eine erneute Eingabe der Dropbox-App-Daten und Freigabe bei Dropbox.
+- Die in Einstellungen angezeigte Callback-URL muss in der Dropbox-App als Redirect URI hinterlegt sein; benötigt werden `account_info.read`, `files.metadata.read` und `files.content.read`.
+- Eine Änderung von `KASSENBUCH_LOGIN_PASSWORD` widerruft bestehende Sitzungen spätestens beim nächsten Neustart des API-Servers.
 
 ## Pointers
 

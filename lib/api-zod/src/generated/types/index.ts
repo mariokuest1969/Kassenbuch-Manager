@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './authStatus';
 export * from './buchung';
 export * from './buchungInput';
 export * from './buchungInputTyp';
@@ -16,7 +17,11 @@ export * from './buchungstextInput';
 export * from './buchungTyp';
 export * from './buchungUpdate';
 export * from './buchungUpdateTyp';
+export * from './completeDropboxOAuthParams';
 export * from './deleteBuchungBatch200';
+export * from './dropboxConfig';
+export * from './dropboxCredentialsInput';
+export * from './dropboxStatus';
 export * from './errorEnvelope';
 export * from './getLetzteBuchungenParams';
 export * from './getStatistikParams';
@@ -28,6 +33,7 @@ export * from './kategorieSumme';
 export * from './kategorieTyp';
 export * from './listBuchungenParams';
 export * from './listBuchungenTyp';
+export * from './loginInput';
 export * from './monatsSumme';
 export * from './saldo';
 export * from './statistik';
